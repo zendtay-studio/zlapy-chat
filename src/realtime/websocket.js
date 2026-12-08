@@ -355,6 +355,17 @@ const wsUpgradeInner = (req, socket) => {
                 pushName(m.to, { type: relay, from: publicName(from, m.to), callId: m.callId });
                 return;
             }
+            if (m.type === 'call-sync') {
+                const own = (callFiles.get(from) || []).find(c => c && c.id === m.callId && c.peer === m.to);
+                const peer = (callFiles.get(m.to) || []).find(c => c && c.id === m.callId && c.peer === from);
+                const active = own && peer && own.state === 'active' && peer.state === 'active';
+                push(u, { type: 'call-sync', callId: m.callId, ok: !!active });
+                /* Si la contraparte es quien inició la oferta y su ICE cayó,
+                   este aviso le permite renegociar sin que ambos extremos
+                   creen una oferta a la vez. */
+                if (active) pushName(m.to, { type: 'call-peer-sync', from: publicName(from, m.to), callId: m.callId });
+                return;
+            }
             if (m.type === 'call-sdp' || m.type === 'call-ice' || m.type === 'call-mute' || m.type === 'call-video') {
                 if (!hasCall(from, m.to, m.callId)) return;
                 if (isBlockedBy(profiles[from], m.to) || isBlockedBy(profiles[m.to], from)) return;
@@ -390,7 +401,7 @@ const wsUpgradeInner = (req, socket) => {
         u.online = false; u.lastHeartbeat = 0; u.lastSeen = Date.now();
         // En la desconexión solo cambia la última vez visto.
         try { Stmt.touchUser.run(u.lastSeen, u.id); } catch (error) { console.error('[seen]', error.message); }
-        // Sus llamadas vivas se cierran y se avisa a la contraparte.
+        // Solo las ofertas no aceptadas se cancelan; las activas se sincronizan.
         try { endUserCalls(u.username); } catch (error) { console.error('[calls]', error.message); }
         broadcastUsersAround(u.id);
     });

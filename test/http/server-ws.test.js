@@ -144,6 +144,64 @@ test('la contraparte recibe los cambios de estado de cámara de la llamada', asy
     } finally { await stop(srv); }
 });
 
+test('una llamada aceptada sobrevive a una desconexión temporal del WebSocket', async () => {
+    const srv = await startServer();
+    try {
+        const { ana, beto } = await prepareContacts(srv.base);
+        const aws = new WsClient(srv.port, ana.cookie);
+        const bws = new WsClient(srv.port, beto.cookie);
+        await aws.connect();
+        await bws.connect();
+
+        bws.send({ type: 'call-offer', to: 'ana', callId: 'call-background-1', video: false });
+        await aws.waitFor('call-incoming');
+        aws.send({ type: 'call-accept', to: 'beto', callId: 'call-background-1' });
+        await bws.waitFor('call-accepted');
+        bws.destroy();
+        await new Promise(resolve => setTimeout(resolve, 200));
+        assert.equal(aws.frames.some(frame => frame.type === 'call-ended'), false,
+            'perder la señalización no equivale a colgar una llamada P2P activa');
+
+        const reconectado = new WsClient(srv.port, beto.cookie);
+        await reconectado.connect();
+        reconectado.send({ type: 'call-sync', to: 'ana', callId: 'call-background-1' });
+        const sync = await reconectado.waitFor('call-sync');
+        assert.equal(sync.ok, true);
+
+        aws.send({ type: 'call-end', to: 'beto', callId: 'call-background-1' });
+        await reconectado.waitFor('call-ended');
+        aws.destroy();
+        reconectado.destroy();
+    } finally { await stop(srv); }
+});
+
+test('call-sync informa si la llamada terminó mientras el usuario estaba desconectado', async () => {
+    const srv = await startServer();
+    try {
+        const { ana, beto } = await prepareContacts(srv.base);
+        const aws = new WsClient(srv.port, ana.cookie);
+        const bws = new WsClient(srv.port, beto.cookie);
+        await aws.connect();
+        await bws.connect();
+
+        bws.send({ type: 'call-offer', to: 'ana', callId: 'call-background-2', video: false });
+        await aws.waitFor('call-incoming');
+        aws.send({ type: 'call-accept', to: 'beto', callId: 'call-background-2' });
+        await bws.waitFor('call-accepted');
+        bws.destroy();
+        await new Promise(resolve => setTimeout(resolve, 200));
+        aws.send({ type: 'call-end', to: 'beto', callId: 'call-background-2' });
+
+        const reconectado = new WsClient(srv.port, beto.cookie);
+        await reconectado.connect();
+        reconectado.send({ type: 'call-sync', to: 'ana', callId: 'call-background-2' });
+        const sync = await reconectado.waitFor('call-sync');
+        assert.equal(sync.ok, false);
+        aws.destroy();
+        reconectado.destroy();
+    } finally { await stop(srv); }
+});
+
 test('el ping de la app contesta pong y mantiene la conexión viva', async () => {
     const srv = await startServer();
     try {

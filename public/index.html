@@ -8401,6 +8401,207 @@
             color: #111
         }
 
+        /* Controles de llamada responsivos */
+        #callLayer {
+            --call-controls-pad: 20px
+        }
+
+        #callLayer .callTop,
+        #callLayer .callBtns,
+        #callLayer .callMore {
+            flex: none
+        }
+
+        #callLayer .callBtns,
+        #callLayer .callMore {
+            gap: clamp(12px, 4vw, 36px)
+        }
+
+        #callLayer .callBtns {
+            padding-top: var(--call-controls-pad);
+            padding-bottom: calc(var(--call-controls-pad) + env(safe-area-inset-bottom))
+        }
+
+        #callLayer .callMore.on {
+            padding-bottom: calc(var(--call-controls-pad) + env(safe-area-inset-bottom))
+        }
+
+        /* Con las opciones abiertas, el margen seguro solo se aplica una vez. */
+        #callLayer:has(.callMore.on) .callBtns {
+            padding-bottom: var(--call-controls-pad)
+        }
+
+        #callStage {
+            min-height: 0
+        }
+
+        /* Sin flex-shrink los botones conservan su forma; los breakpoints
+           reducen TODA la fila en vez de estrecharlos y convertirlos en óvalos. */
+        #callLayer .callBtns button,
+        #callLayer .callMore button {
+            flex: 0 0 60px;
+            padding: 0;
+            aspect-ratio: 1
+        }
+
+        #stageInfo {
+            min-width: 0
+        }
+
+        #stageInfo b {
+            max-width: 100%;
+            overflow-wrap: anywhere
+        }
+
+        @media (max-width:480px) {
+            #callLayer {
+                --call-controls-pad: 14px
+            }
+
+            #callLayer .callBtns,
+            #callLayer .callMore {
+                gap: 12px;
+                padding-inline: 12px
+            }
+
+            #callLayer .callBtns button,
+            #callLayer .callMore button {
+                width: 54px;
+                height: 54px;
+                flex-basis: 54px
+            }
+
+            #callLayer .callBtns button svg,
+            #callLayer .callMore button svg {
+                width: 24px;
+                height: 24px
+            }
+
+            #callLayer .callTop {
+                padding: 10px 14px
+            }
+
+            #stageInfo {
+                gap: 8px;
+                padding: 12px
+            }
+
+            #stageInfo .callAvatar {
+                width: 96px;
+                height: 96px;
+                font-size: 38px
+            }
+        }
+
+        @media (max-width:360px) {
+            #callLayer {
+                --call-controls-pad: 10px
+            }
+
+            #callLayer .callBtns,
+            #callLayer .callMore {
+                gap: 8px;
+                padding-inline: 8px
+            }
+
+            #callLayer .callBtns button,
+            #callLayer .callMore button {
+                width: 48px;
+                height: 48px;
+                flex-basis: 48px
+            }
+
+            #callLayer .callBtns button svg,
+            #callLayer .callMore button svg {
+                width: 22px;
+                height: 22px
+            }
+
+            #callLayer .callTop {
+                padding: 8px 10px
+            }
+
+            #stageInfo .callAvatar {
+                width: 84px;
+                height: 84px;
+                font-size: 34px
+            }
+
+            #stageInfo b {
+                font-size: 19px
+            }
+        }
+
+        @media (max-width:280px) {
+            #callLayer {
+                --call-controls-pad: 8px
+            }
+
+            #callLayer .callBtns,
+            #callLayer .callMore {
+                gap: 4px;
+                padding-inline: 4px
+            }
+
+            #callLayer .callBtns button,
+            #callLayer .callMore button {
+                width: 42px;
+                height: 42px;
+                flex-basis: 42px
+            }
+
+            #callLayer .callBtns button svg,
+            #callLayer .callMore button svg {
+                width: 20px;
+                height: 20px
+            }
+
+            #callLayer .callTop {
+                padding: 6px 8px
+            }
+
+            #callLayer .callTop b {
+                font-size: 15px
+            }
+
+            #stageInfo {
+                gap: 4px;
+                padding: 8px
+            }
+
+            #stageInfo .callAvatar {
+                width: 72px;
+                height: 72px;
+                font-size: 30px
+            }
+
+            #stageInfo b {
+                font-size: 17px
+            }
+        }
+
+        @media (max-height:500px) {
+            #callLayer {
+                --call-controls-pad: 8px
+            }
+
+            #callLayer .callTop {
+                padding-top: 6px;
+                padding-bottom: 6px
+            }
+
+            #stageInfo {
+                gap: 4px;
+                padding: 8px
+            }
+
+            #stageInfo .callAvatar {
+                width: 64px;
+                height: 64px;
+                font-size: 28px
+            }
+        }
+
         #callRing {
             display: none;
             position: fixed;
@@ -13307,6 +13508,7 @@
             }
             function connectWS() {
                 clearTimeout(wsReconnectTimer); // cancelar una reconexión ya programada
+                if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
                 const proto = location.protocol === 'https:' ? 'wss' : 'ws';
                 const socket = new WebSocket(`${proto}://${location.host}/ws`);
                 ws = socket;
@@ -13314,7 +13516,13 @@
                 socket.onopen = () => {
                     if (ws !== socket) return;
                     clearTimeout(connectGuard);
-                    if (call) call.wsLostAt = 0;
+                    if (call) {
+                        call.wsLostAt = 0;
+                        /* WebRTC puede seguir vivo aunque Android haya dormido
+                           la señalización. Comprueba si hubo un cierre real y
+                           reanuda ICE solo si hace falta. */
+                        send({ type: 'call-sync', to: call.peer, callId: call.id });
+                    }
                     clearTimeout(wsStableTimer);
                     wsStableTimer = setTimeout(() => { if (ws === socket) wsRetry = 0; }, 5000);
                     clearInterval(wsHeartbeatTimer);
@@ -13342,7 +13550,9 @@
                     clearTimeout(wsStableTimer);
                     if (call && (call.state === 'calling' || call.state === 'ringing')) { stopCallLocal(); toast('La llamada se canceló: se perdió la conexión.'); return; }
                     if (call) call.wsLostAt = Date.now();
-                    const delay = Math.min(30000, 3000 * Math.pow(2, Math.min(4, wsRetry++)));
+                    const delay = call
+                        ? Math.min(5000, 1000 * Math.pow(2, Math.min(3, wsRetry++)))
+                        : Math.min(30000, 3000 * Math.pow(2, Math.min(4, wsRetry++)));
                     clearTimeout(wsReconnectTimer);
                     wsReconnectTimer = setTimeout(connectWS, delay);
                 };
@@ -13369,7 +13579,11 @@
                     toast(error.message);
                 }
             }
-            const send = obj => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+            const send = obj => {
+                if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+                ws.send(JSON.stringify(obj));
+                return true;
+            };
 
             const b64 = buf => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
             /* Duración en segundos: "3s" hasta 59s, y a partir de ahí "1m 2s". */
@@ -13650,6 +13864,8 @@
                 if (msg.type === 'call-log') { if (msg.call) callLog.push(msg.call); renderCalls(); return; }
                 if (msg.type === 'call-incoming') return onCallIncoming(msg);
                 if (msg.type === 'call-accepted') return onCallAccepted(msg);
+                if (msg.type === 'call-sync') return onCallSync(msg);
+                if (msg.type === 'call-peer-sync') return onCallPeerSync(msg);
                 if (msg.type === 'call-reject' || msg.type === 'call-rejected' || msg.type === 'call-cancelled' || msg.type === 'call-ended') return onCallRemoteEnd(msg);
                 if (msg.type === 'call-busy') return onCallBusy(msg);
                 if (msg.type === 'call-blocked') { if (call && call.id === msg.callId) { setCallStatus('Bloqueado'); setTimeout(() => stopCallLocal(), 1400); } return; }
@@ -24997,6 +25213,71 @@
                 report();
                 c.statsTimer = setInterval(report, 4000);
             }
+            function armCallIceRecoveryTimeout(c) {
+                clearTimeout(c.iceRecoveryTimeout);
+                const check = () => {
+                    if (call !== c || c.pc.connectionState === 'connected') return;
+                    if (document.hidden) { c.iceRecoveryTimeout = setTimeout(check, 5000); return; }
+                    toast('No se pudo recuperar la conexión de la llamada.');
+                    endCall();
+                };
+                c.iceRecoveryTimeout = setTimeout(check, 20000);
+            }
+            async function recoverCallIce(c, fromFailure = false) {
+                if (!c || call !== c || c.iceRestarting) return;
+                /* Un segundo fallo consecutivo sí es definitivo; los avisos de
+                   sincronización duplicados no cuentan como un segundo fallo. */
+                if (c.iceRestarted) {
+                    if (!fromFailure) return;
+                    toast('No se pudo recuperar la conexión de la llamada.');
+                    endCall();
+                    return;
+                }
+                if (!c.initiator) {
+                    /* Solo quien creó la oferta inicial reinicia ICE: si ambos
+                       lo hicieran, las ofertas cruzadas romperían la negociación. */
+                    c.needsIceRecovery = true;
+                    send({ type: 'call-sync', to: c.peer, callId: c.id });
+                    armCallIceRecoveryTimeout(c);
+                    return;
+                }
+                if (!ws || ws.readyState !== WebSocket.OPEN) {
+                    c.needsIceRecovery = true;
+                    connectWS();
+                    return;
+                }
+                c.iceRestarting = true;
+                c.iceRestarted = true;
+                c.needsIceRecovery = false;
+                try {
+                    setCallStatus('Reconectando…');
+                    const offer = await c.pc.createOffer({ iceRestart: true });
+                    if (call !== c) return;
+                    await c.pc.setLocalDescription(offer);
+                    send({ type: 'call-sdp', to: c.peer, callId: c.id, sdp: { type: offer.type, sdp: offer.sdp } });
+                    armCallIceRecoveryTimeout(c);
+                } catch (error) {
+                    callDebug('No se pudo reiniciar ICE', { message: error.message });
+                    if (call === c) {
+                        toast('No se pudo recuperar la conexión de la llamada.');
+                        endCall();
+                    }
+                } finally {
+                    c.iceRestarting = false;
+                }
+            }
+            function onCallSync(m) {
+                if (!call || call.id !== m.callId) return;
+                if (m.ok === false) { onCallRemoteEnd({ type: 'call-ended', callId: m.callId }); return; }
+                const c = call;
+                if (!c.initiator) return;
+                if (c.needsIceRecovery || c.pc.connectionState === 'failed') void recoverCallIce(c);
+            }
+            function onCallPeerSync(m) {
+                if (!call || call.id !== m.callId || !call.initiator) return;
+                const c = call;
+                if (c.needsIceRecovery || c.pc.connectionState === 'failed') void recoverCallIce(c);
+            }
             function configureCallPeerConnection(c) {
                 const pc = c.pc;
                 pc.onicecandidate = event => {
@@ -25051,10 +25332,23 @@
                 };
                 pc.onconnectionstatechange = () => {
                     callDebug('Estado WebRTC', { state: pc.connectionState, signaling: pc.signalingState });
+                    if (pc.connectionState === 'connected') {
+                        clearTimeout(c.connectTimeout);
+                        clearTimeout(c.iceRecoveryTimeout);
+                        c.iceRestarted = false;
+                        c.needsIceRecovery = false;
+                    }
                     if (pc.connectionState === 'failed') {
-                        debugToast('Falló la conexión de audio WebRTC. Activa Toasts de depuración y revisa la consola para el diagnóstico ICE.');
-                        toast('No se pudo conectar el audio (redes distintas o NAT estricto). Reintenta.');
-                        if (call === c) endCall();
+                        callDebug('La conexión ICE falló; se intentará recuperar', { hidden: document.hidden, initiator: c.initiator });
+                        if (c.state === 'calling' || c.state === 'ringing') {
+                            toast('No se pudo conectar el audio (redes distintas o NAT estricto). Reintenta.');
+                            if (call === c) endCall();
+                            return;
+                        }
+                        /* En segundo plano no se cuelga: al volver se crea una
+                           nueva oferta ICE cuando la señalización esté lista. */
+                        if (document.hidden) { c.needsIceRecovery = true; return; }
+                        void recoverCallIce(c, true);
                     }
                 };
             }
@@ -25068,7 +25362,8 @@
                 setCallStatus('0s');
                 call.ticker = setInterval(() => {
                     if (!call) return clearInterval(call.ticker);
-                    if (call.wsLostAt && Date.now() - call.wsLostAt > 10000) { stopCallLocal(); toast('La llamada terminó: se perdió la conexión.'); return; }
+                    /* El WebSocket puede dormir en segundo plano sin que la
+                       conexión P2P haya terminado. No hay corte por temporizador. */
                     setCallStatus(fmt(Math.floor((Date.now() - call.startedAt) / 1000)));
                 }, 1000);
                 loadCallLog();
@@ -25094,7 +25389,7 @@
                     stream = await getCallMedia(true, video, callDevicePrefs());
                     if (call) { stream.getTracks().forEach(t => t.stop()); return; }
                     const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-                    c = { id, peer, video, stream, pc: new RTCPeerConnection(RTC_CFG), pendingIce: [], pendingSdp: null, state: 'calling' };
+                    c = { id, peer, video, stream, pc: new RTCPeerConnection(RTC_CFG), pendingIce: [], pendingSdp: null, state: 'calling', initiator: true, audioManuallyMuted: false };
                     call = c;
                     applyCallDeviceIds(c);
                     configureCallPeerConnection(c);
@@ -25129,7 +25424,7 @@
                     if (call.pc.connectionState === 'closed' || call.pc.connectionState === 'failed') { call = null; }
                     else { send({ type: 'call-busy', to: m.from, callId: m.callId }); return; }
                 }
-                call = { id: m.callId, peer: m.from, video: m.video, pc: new RTCPeerConnection(RTC_CFG), pendingIce: [], pendingSdp: null, state: 'ringing', stream: null };
+                call = { id: m.callId, peer: m.from, video: m.video, pc: new RTCPeerConnection(RTC_CFG), pendingIce: [], pendingSdp: null, state: 'ringing', stream: null, initiator: false, audioManuallyMuted: false };
                 configureCallPeerConnection(call);
                 const av = document.getElementById('ringAvatar');
                 const paint = p => av.innerHTML = `<img src="${escapeHtml(p && p.avatar ? p.avatar : avatarUrl(m.from, p && p.id))}" alt="">`;
@@ -25193,6 +25488,7 @@
                 c.state = 'connecting';
                 const audioEnabled = c.ringAudioEnabled !== false;
                 const videoEnabled = c.video && c.ringVideoEnabled !== false;
+                c.audioManuallyMuted = !audioEnabled;
                 try {
                     const stream = await getCallMedia(audioEnabled, videoEnabled, callDevicePrefs());
                     if (call !== c) { stream.getTracks().forEach(t => t.stop()); return; }
@@ -25244,19 +25540,24 @@
             }
             function onCallAccepted(m) {
                 if (!call || call.id !== m.callId) return;
+                call.state = 'connecting';
                 ringStop();
                 clearTimeout(call.timeout);
                 if (!timerStarted) setCallStatus('Conectando…');
                 // watchdog: si la conexión P2P no llega en 20 s, se corta
                 // en vez de quedarse "Conectando…" para siempre.
                 clearTimeout(call.connectTimeout);
-                call.connectTimeout = setTimeout(() => {
+                const watchdog = () => {
                     if (!call || call.id !== m.callId) return;
                     if (call.pc && call.pc.connectionState === 'connected') return;
+                    /* Una pestaña dormida no puede completar la negociación a
+                       su ritmo: se espera a que vuelva en vez de colgarla. */
+                    if (document.hidden) { call.connectTimeout = setTimeout(watchdog, 5000); return; }
                     try { send({ type: 'call-end', to: call.peer, callId: call.id }); } catch { }
                     stopCallLocal();
                     toast('No se pudo conectar la llamada (tiempo agotado).');
-                }, 20000);
+                };
+                call.connectTimeout = setTimeout(watchdog, 20000);
             }
             async function onCallSdp(m) {
                 if (!call || call.id !== m.callId) return;
@@ -25348,7 +25649,7 @@
                 } catch { }
             }
             function clearMediaSession() { try { if ('mediaSession' in navigator) { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } } catch { } }
-            function requestWakeLock() { try { if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then(l => { window.callWakeLock = l; }).catch(() => { }); } catch { } }
+            function requestWakeLock() { try { if ('wakeLock' in navigator && !document.hidden && (!window.callWakeLock || window.callWakeLock.released)) navigator.wakeLock.request('screen').then(l => { window.callWakeLock = l; }).catch(() => { }); } catch { } }
             function releaseWakeLock() { try { if (window.callWakeLock) { window.callWakeLock.release(); window.callWakeLock = null; } } catch { } }
             function setCallControlState(kind, enabled) {
                 const controls = kind === 'audio'
@@ -25449,6 +25750,7 @@
                         c.audioSender = sender || c.audioSender;
                         c.stream.removeTrack(currentTrack);
                         currentTrack.stop();
+                        c.audioManuallyMuted = true;
                         setCallControlState('audio', false);
                         send({ type: 'call-mute', to: c.peer, callId: c.id, muted: true });
                         if (replaceError) throw replaceError;
@@ -25474,6 +25776,7 @@
                     }
                     c.stream.addTrack(newTrack);
                     applyCallDeviceIds(c);
+                    c.audioManuallyMuted = false;
                     setCallControlState('audio', true);
                     send({ type: 'call-mute', to: c.peer, callId: c.id, muted: false });
                 } catch (error) {
@@ -26430,6 +26733,48 @@
                 updateCallMoreState();
             });
 
+            async function recoverCallMedia() {
+                const c = call;
+                if (!c || !c.stream || c.recoveringMedia || c.audioManuallyMuted) return;
+                const current = (c.audioSender && c.audioSender.track) || c.stream.getAudioTracks()[0];
+                if (current && current.readyState === 'live' && !current.muted) {
+                    current.enabled = true;
+                    return;
+                }
+                c.recoveringMedia = true;
+                let newTrack = null, attached = false;
+                try {
+                    const microphone = await getCallMedia(true, false, {
+                        audioDeviceId: c.audioDeviceId || callDevicePrefs().audioDeviceId
+                    });
+                    newTrack = microphone.getAudioTracks()[0];
+                    if (!newTrack) throw new Error('No se encontró una pista de micrófono.');
+                    if (call !== c) { newTrack.stop(); return; }
+                    const sender = c.audioSender || c.pc.getSenders().find(item => item.track && item.track.kind === 'audio');
+                    if (!sender) throw new Error('No se encontró el canal de audio de la llamada.');
+                    /* replaceTrack no requiere renegociar SDP y funciona incluso
+                       mientras el WebSocket termina de reconectar. */
+                    await sender.replaceTrack(newTrack);
+                    c.audioSender = sender;
+                    for (const old of c.stream.getAudioTracks()) {
+                        c.stream.removeTrack(old);
+                        old.stop();
+                    }
+                    c.stream.addTrack(newTrack);
+                    attached = true;
+                    applyCallDeviceIds(c);
+                    c.audioManuallyMuted = false;
+                    setCallControlState('audio', true);
+                    callDebug('Micrófono recuperado tras segundo plano', { state: newTrack.readyState, muted: newTrack.muted });
+                } catch (error) {
+                    callDebug('No se pudo recuperar el micrófono', { message: error.message });
+                    debugToast('El navegador silenció el micrófono en segundo plano. Pulsa «Activar micrófono» para recuperarlo.');
+                } finally {
+                    c.recoveringMedia = false;
+                    if (newTrack && !attached) newTrack.stop();
+                }
+            }
+
             function bindCallDeviceSelectors() {
                 const remote = document.getElementById('remoteVideo');
                 if (remote && remote.dataset.pipEvents !== '1') {
@@ -26481,15 +26826,9 @@
                     const hit = (devs || []).find(d => d.kind === 'audiooutput' && /earpiece|receiver|auricular|o[ií]do|receptor/i.test(d.label || ''));
                     earpieceId = hit ? hit.deviceId : '';
                 } catch { earpieceId = ''; }
-                /* Recuperar el altavoz elegido en llamadas anteriores. */
-                const saved = callSpeakerPref();
-                if (saved) {
-                    selectedSpeakerId = saved;
-                    await applySink(saved);
-                    usingEarpiece = !!(earpieceId && saved === earpieceId);
-                    const btn = document.getElementById('btnSpeaker');
-                    if (btn) btn.classList.toggle('off', usingEarpiece);
-                }
+                /* No restaurar el ID de salida de una llamada anterior antes
+                   de que llegue el medio remoto. El usuario puede elegir el
+                   altavoz explícitamente durante la llamada actual. */
                 updateSpeakerBtn();
             }
             function updateSpeakerBtn() {
@@ -26552,6 +26891,8 @@
                 const sp = document.getElementById('btnSpeaker');
                 if (sp) sp.classList.remove('off');
                 clearTimeout(call && call.timeout);
+                clearTimeout(call && call.connectTimeout);
+                clearTimeout(call && call.iceRecoveryTimeout);
                 if (call) {
                     clearInterval(call.ticker);
                     clearInterval(call.statsTimer);
@@ -26664,6 +27005,16 @@
                 });
                 document.addEventListener('visibilitychange', () => {
                     if (document.hidden || !call) return;
+                    const current = call;
+                    requestWakeLock();
+                    void recoverCallMedia();
+                    if (current.needsIceRecovery || current.pc.connectionState === 'failed') {
+                        current.needsIceRecovery = true;
+                        if (ws && ws.readyState === WebSocket.OPEN) void recoverCallIce(current);
+                        else connectWS();
+                    } else if (!ws || ws.readyState > WebSocket.OPEN) {
+                        connectWS();
+                    }
                     for (const id of ['remoteAudio', 'remoteVideo']) {
                         const el = document.getElementById(id);
                         if (el && el.srcObject && el.paused) el.play().catch(() => { });

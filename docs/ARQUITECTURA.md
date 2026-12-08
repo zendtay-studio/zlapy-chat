@@ -223,7 +223,11 @@ una historia existente, aunque la privacidad impida añadir ese visor.
 El servidor señaliza por WebSocket; audio y vídeo usan WebRTC P2P con DTLS-SRTP
 y no pasan por el servidor. Oferta, aceptación, rechazo, SDP, ICE, mute y vídeo se
 validan por sesión, relación, bloqueo y privacidad. Las ofertas pendientes
-caducan a los 30 s y el historial está acotado por cuenta.
+caducan a los 30 s y el historial está acotado por cuenta. Tras aceptar, una
+caída temporal del WebSocket no finaliza la llamada P2P: `call-sync` comprueba
+su estado al reconectar y solo quien creó la oferta puede reiniciar ICE. Al volver
+a primer plano, el cliente reanuda la reproducción y recupera el micrófono si el
+navegador lo silenció, salvo que el usuario lo hubiera silenciado manualmente.
 
 ### Web Push
 

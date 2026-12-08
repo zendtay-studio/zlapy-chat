@@ -268,6 +268,7 @@ protocolo usan cierres 1002/1003/1008/1009/1011 según el caso.
 | --- | --- |
 | `call-offer`, `call-busy`, `call-accept`, `call-reject`, `call-cancel`, `call-end` | Ciclo de llamada |
 | `call-sdp`, `call-ice`, `call-mute`, `call-video` | Señalización WebRTC y estado de medios |
+| `call-sync` | Comprueba tras reconectar si la llamada aceptada sigue activa |
 | `typing`, `recording`, `sending` | Actividad efímera en DM |
 | `group-typing`, `group-recording`, `group-sending` | Actividad efímera en grupo |
 | `privacy` | Fusiona privacidad y actualiza perfil |
@@ -286,7 +287,7 @@ con una relación autorizada.
 | Grupos | `group`, `group-message`, `group-message-delete`, `group-message-seen`, `group-left`, `group-request`, `group-request-rejected` |
 | Historias | `stories`, `story-meta` |
 | Actividad | `typing`, `recording`, `sending` |
-| Llamadas | `call-incoming`, `call-log`, `call-accepted`, `call-rejected`, `call-cancelled`, `call-ended`, `call-busy`, `call-missed`, `call-blocked`, `call-denied`, `call-sdp`, `call-ice`, `call-mute`, `call-video` |
+| Llamadas | `call-incoming`, `call-log`, `call-accepted`, `call-rejected`, `call-cancelled`, `call-ended`, `call-busy`, `call-missed`, `call-blocked`, `call-denied`, `call-sdp`, `call-ice`, `call-mute`, `call-video`, `call-sync`, `call-peer-sync` |
 | Cuenta | `keychange` |
 | Control | `pong`, `enc-ok` |
 

@@ -2,9 +2,9 @@
  * Llamadas.
  *
  * Mantiene el registro de llamadas de cada cuenta (en memoria y cifrado en
- * la base) junto con el estado de cada llamada. `endUserCalls` cierra las
- * llamadas vivas de un usuario al irse, para que la contraparte no se quede
- * con una llamada colgada.
+ * la base) junto con el estado de cada llamada. `endUserCalls` cancela las
+ * ofertas no aceptadas al irse un usuario; las llamadas activas sobreviven a
+ * una desconexión temporal de la señalización.
  */
 'use strict';
 
@@ -59,16 +59,17 @@ const hasCall = (username, peer, id) =>
 const hasPendingCall = (username, peer) =>
     !!username && !!peer && !!(callFiles.get(username) || []).find(c => c && c.state === 'calling' && c.peer === peer);
 
-/* Al cerrarse la ÚLTIMA conexión de un usuario, sus llamadas vivas se cierran
-   y se avisa a la contraparte: si un participante se desconecta a mitad de
-   llamada, el otro no debe quedarse con la llamada "colgada" para siempre. */
+/* Al cerrarse la ÚLTIMA conexión se cancelan las ofertas que aún no fueron
+   aceptadas. Una llamada ACTIVE se conserva: WebSocket solo señaliza y el
+   navegador puede suspenderlo en segundo plano mientras WebRTC sigue llevando
+   el audio. Al reconectar, call-sync comprueba si hubo un cierre explícito. */
 const CALL_TERMINAL_STATES = new Set(['ended', 'missed', 'rejected', 'cancelled', 'busy', 'blocked', 'denied']);
 function endUserCalls(username) {
     // Ofertas pendientes ENVIADAS por él: en su lado no queda nadie que las
     // conteste.
     for (const [key, o] of [...pendingOffers]) if (o.from === username) pendingOffers.delete(key);
     for (const c of (callFiles.get(username) || [])) {
-        if (!c || CALL_TERMINAL_STATES.has(c.state)) continue;
+        if (!c || CALL_TERMINAL_STATES.has(c.state) || c.state === 'active') continue;
         updateCall(username, c.id, { state: 'ended' });
         if (c.peer) {
             updateCall(c.peer, c.id, { state: 'ended' });
