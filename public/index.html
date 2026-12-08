@@ -7825,9 +7825,86 @@
             flex: 1
         }
 
+        /* Opciones de llamada: fila de botones circulares que se despliega
+           DEBAJO de los controles al tocar los tres puntos (mismo tamaño,
+           forma y separación que el resto de botones de la llamada). */
+        .callMore {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 36px;
+            padding: 0 20px 20px;
+            background: transparent
+        }
+
+        .callMore.on {
+            display: flex
+        }
+
+        .callMore button {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #2a3942;
+            color: #e9edef;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none
+        }
+
+        .callMore button svg {
+            width: 26px;
+            height: 26px;
+            fill: currentColor
+        }
+
+        .callMore button:disabled {
+            opacity: .45;
+            cursor: default
+        }
+
+        .callMore button.active {
+            background: var(--accent);
+            color: var(--accent-ink)
+        }
+
+                .callDeviceRows {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 4px
+        }
+
+                .callDeviceRows label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12px;
+            color: var(--muted, #97a5ae)
+        }
+
+                .callDeviceRows select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--line, #222d34);
+            background: var(--surface, #111b21);
+            color: var(--text, #e9edef);
+            font: inherit
+        }
+
+        .callDeviceRows {
+            margin: 0 12px 12px
+        }
+
+
         #callStage {
             flex: 1;
             position: relative;
+            /* Los gestos de pellizco/arrastre los gestiona el zoom de JS. */
+            touch-action: none;
             background: #000;
             display: flex;
             align-items: center;
@@ -7835,11 +7912,135 @@
             overflow: hidden
         }
 
-        #remoteVideo {
+        #remoteVideo,
+        #localVideo {
+            background: #000
+        }
+
+        /* Video principal (ocupa todo el escenario) y vista pequeña (PiP).
+           layoutCallVideos() reparte estas clases para poder intercambiar
+           la cámara propia con la remota al tocar la vista pequeña. */
+        #callStage .callMain {
+            position: absolute;
+            inset: 0;
             width: 100%;
             height: 100%;
+            /* «contain»: la imagen se muestra con sus dimensiones y proporción
+               originales (imprescindible al compartir pantalla; con «cover»
+               se recortaban los bordes). El hueco sobrante queda en negro. */
+            object-fit: contain;
+            transform-origin: center center;
+            border-radius: 0;
+            box-shadow: none;
+            z-index: 1
+        }
+
+        #callStage .callPip {
+            position: absolute;
+            width: 120px;
+            max-width: 42%;
+            max-height: 42%;
+            border-radius: 10px;
             object-fit: cover;
-            background: #000
+            background: #111;
+            box-shadow: 0 2px 10px #0008;
+            z-index: 5;
+            cursor: pointer;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: left .18s ease, right .18s ease, top .18s ease, bottom .18s ease
+        }
+
+        #callStage .callPip.dragging {
+            transition: none;
+            cursor: grabbing
+        }
+
+        #callStage.pip-tl .callPip {
+            left: 14px;
+            top: 14px;
+            right: auto;
+            bottom: auto
+        }
+
+        #callStage.pip-tr .callPip {
+            right: 14px;
+            top: 14px;
+            left: auto;
+            bottom: auto
+        }
+
+        #callStage.pip-bl .callPip {
+            left: 14px;
+            bottom: 14px;
+            right: auto;
+            top: auto
+        }
+
+        #callStage.pip-br .callPip {
+            right: 14px;
+            bottom: 14px;
+            left: auto;
+            top: auto
+        }
+
+        /* Cuando mi cámara está en grande y el otro tiene la suya apagada,
+           su avatar y nombre se encogen a la celda pequeña: así sigue habiendo
+           algo que tocar para volver a intercambiar las vistas. */
+        #callStage #remotePipInfo {
+            display: none;
+            height: 160px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px;
+            background: radial-gradient(circle at 50% 30%, #1d2f37, #0b141a 75%);
+            color: #e9edef;
+            text-align: center;
+            overflow: hidden
+        }
+
+        #callStage #remotePipInfo.on {
+            display: flex
+        }
+
+        #remotePipInfo .pipAvatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex: none;
+            background: #2a3942;
+            display: grid;
+            place-items: center;
+            font-size: 22px;
+            font-weight: 600
+        }
+
+        #remotePipInfo .pipAvatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        #remotePipInfo .pipName {
+            max-width: 100%;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        #remotePipInfo .pipState {
+            max-width: 100%;
+            font-size: 10px;
+            color: #97a5ae;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
         }
 
         #stageInfo {
@@ -7983,19 +8184,70 @@
             display: none !important;
         }
 
+        /* Llamada minimizada DENTRO de la app: la cámara queda flotando sobre
+           el chat (estilo WhatsApp), no dentro del banner. Se arrastra con el
+           dedo y se ancla a la esquina más cercana, como la PiP de la llamada;
+           un toque sin arrastrar vuelve a abrir la llamada. */
+        #callFloat {
+            position: fixed;
+            width: 116px;
+            height: 160px;
+            max-width: 34vw;
+            max-height: 34vh;
+            z-index: 70;
+            display: none;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #000;
+            box-shadow: 0 6px 22px #000a;
+            cursor: pointer;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: left .18s ease, right .18s ease, top .18s ease, bottom .18s ease
+        }
+
+        #callFloat.on {
+            display: block
+        }
+
+        #callFloat.dragging {
+            transition: none;
+            cursor: grabbing
+        }
+
+        #callFloat video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+            pointer-events: none
+        }
+
+        #callFloat video.espejo {
+            transform: scaleX(-1)
+        }
+
+        #callFloat.pip-tl { left: 12px; top: 80px; right: auto; bottom: auto }
+        #callFloat.pip-tr { right: 12px; top: 80px; left: auto; bottom: auto }
+        #callFloat.pip-bl { left: 12px; bottom: 84px; right: auto; top: auto }
+        #callFloat.pip-br { right: 12px; bottom: 84px; left: auto; top: auto }
+
+        /* Igual que el banner: no tapar modales ni la propia llamada. */
+        body:has(.sheetPage.on) #callFloat,
+        body:has(.mOverlay) #callFloat,
+        body:has(#storyView[style*="flex"]) #callFloat,
+        body:has(#storyEditor.on) #callFloat,
+        body:has(#imageViewer.on) #callFloat,
+        body:has(#onceModal[style*="flex"]) #callFloat,
+        body:has(#callLayer.on) #callFloat,
+        body:has(#callRing.on) #callFloat {
+            display: none !important;
+        }
+
         #remoteAudio {
             width: 0;
             height: 0
-        }
-
-        #localVideo {
-            position: absolute;
-            right: 14px;
-            bottom: 14px;
-            width: 120px;
-            border-radius: 10px;
-            background: #111;
-            box-shadow: 0 2px 10px #0008
         }
 
         /* Modo espejo (mi cámara): la vista previa se ve como en un
@@ -8044,6 +8296,15 @@
             gap: 36px;
             padding: 20px;
             background: transparent
+        }
+
+        /* Dentro de la llamada los controles se reparten por TODO el ancho
+           (como cuando estaba el botón de oscurecer), no juntos al centro.
+           La fila de opciones de los tres puntos usa el mismo reparto. */
+        #callLayer .callBtns,
+        #callLayer .callMore {
+            justify-content: space-evenly;
+            gap: 36px
         }
 
         #callRing .callBtns {
@@ -8263,7 +8524,7 @@
                 display: none
             }
 
-            #localVideo {
+            #callStage .callPip {
                 width: 88px
             }
         }
@@ -8330,7 +8591,7 @@
             display: none
         }
 
-        :root.narrow #localVideo {
+        :root.narrow #callStage .callPip {
             width: 88px
         }
 
@@ -11376,8 +11637,8 @@
                         <path d="M7.4 8.6L12 13.2l4.6-4.6L18 10l-6 6-6-6z"></path>
                     </svg></button>
             </div>
-            <div id="callStage">
-                <video id="remoteVideo" autoplay="" playsinline=""></video>
+            <div id="callStage" class="pip-br">
+                <video id="remoteVideo" class="callMain" autoplay="" playsinline="" autopictureinpicture=""></video>
                 <audio id="remoteAudio" autoplay=""></audio>
                 <div class="ringBg" id="stageBg"></div>
                 <div id="stageInfo">
@@ -11391,7 +11652,12 @@
                             d="M12 14a3 3 0 003-3V5a3 3 0 00-6 0v6a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-2zM3 3l18 18-1.4 1.4L2 4.4 3 3z">
                         </path>
                     </svg><span>Silenciado</span></div>
-                <video id="localVideo" autoplay="" playsinline="" muted=""></video>
+                <div id="remotePipInfo" class="callPip" role="button" aria-label="Intercambiar vistas">
+                    <div class="pipAvatar" id="remotePipAvatar">?</div>
+                    <div class="pipName" id="remotePipName"></div>
+                    <div class="pipState" id="remotePipState"></div>
+                </div>
+                <video id="localVideo" class="callPip" autoplay="" playsinline="" muted=""></video>
             </div>
             <div class="callBtns">
                 <button id="btnMute" onclick="toggleMute()"><svg viewBox="0 0 24 24">
@@ -11410,13 +11676,35 @@
                         <path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor"
                             stroke-width="1.8" stroke-linecap="round"></path>
                     </svg></button>
-                <button id="btnShade" onclick="toggleShade()" title="Oscurecer pantalla"><svg viewBox="0 0 24 24">
-                        <path d="M20.4 14.2A8.5 8.5 0 019.8 3.6a.7.7 0 00-.9-.9 10 10 0 1012.4 12.4.7.7 0 00-.9-.9z">
-                        </path>
+                <button id="btnCallMore" onclick="toggleCallMore()" title="Más opciones"
+                    aria-label="Más opciones de llamada"><svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="5" r="1.8"></circle>
+                        <circle cx="12" cy="12" r="1.8"></circle>
+                        <circle cx="12" cy="19" r="1.8"></circle>
                     </svg></button>
                 <button class="hang" onclick="endCall('hangup')"><svg viewBox="0 0 24 24">
                         <path
                             d="M6 3h3l2 5-2.5 1.5a11 11 0 006 6L16 13l5 2v3a2 2 0 01-2.2 2A16 16 0 014 5.2 2 2 0 016 3z">
+                        </path>
+                    </svg></button>
+            </div>
+            <div id="callMore" class="callMore" role="group" aria-label="Opciones de llamada">
+                <button id="callMoreFlip" type="button" onclick="flipCallCamera()" title="Cambiar cámara"
+                    aria-label="Cambiar cámara"><svg viewBox="0 0 24 24">
+                        <path
+                            d="M15 5h-2V2l-3 3 3 3V6h2a4 4 0 014 4c0 .7-.2 1.4-.5 2l1.5 1.5A6 6 0 0015 5zM9 19h2v3l3-3-3-3v2H9a4 4 0 01-4-4c0-.7.2-1.4.5-2L4 10.5A6 6 0 009 19z">
+                        </path>
+                    </svg></button>
+                <button id="callMoreShare" type="button" onclick="toggleScreenShare()" title="Compartir pantalla"
+                    aria-label="Compartir pantalla"><svg viewBox="0 0 24 24">
+                        <path
+                            d="M3 4h18a1 1 0 011 1v11a1 1 0 01-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 01-1-1V5a1 1 0 011-1zm1 2v9h16V6H4zm6.5 1.5L15 10l-4.5 2.5v-5z">
+                        </path>
+                    </svg></button>
+                <button id="callMorePip" type="button" onclick="openCallPip()" title="Ventana flotante"
+                    aria-label="Ventana flotante"><svg viewBox="0 0 24 24">
+                        <path
+                            d="M3 4h18a1 1 0 011 1v14a1 1 0 01-1 1H3a1 1 0 01-1-1V5a1 1 0 011-1zm1 2v12h16V6H4zm8 6h7v5h-7v-5z">
                         </path>
                     </svg></button>
             </div>
@@ -23390,12 +23678,19 @@
                         `<div class="settingsSectionContent">
        <div class="setHead accountSectionHead"><b>Cámara y micrófono</b><span>Comprueba que se te ve y se te oye bien antes de una llamada.</span></div>
        <div class="switchRow"><div class="meta"><b>Modo espejo de mi cámara</b><span>En las videollamadas, mi vista previa se muestra como en un espejo (desactivado, se ve el bruto de la cámara)</span></div><button class="tgl${callMirrorOn() ? ' on' : ''}" id="swCamEspejo" type="button" aria-pressed="${callMirrorOn()}" aria-label="Modo espejo de mi cámara"></button></div>
+       <div class="setHead accountSectionHead"><b>Dispositivos de llamada</b><span>Micrófono, cámara y altavoz que se usarán en las llamadas. Si los cambias durante una llamada, se aplica al momento.</span></div>
+       <div class="callDeviceRows">
+           <label>Micrófono<select id="setCallMic"></select></label>
+           <label>Cámara<select id="setCallCam"></select></label>
+           <label id="setCallSpkRow">Altavoz<select id="setCallSpk"></select></label>
+       </div>
        <div class="testCard"><b style="color:#e9edef">Micrófono</b><div class="meter"><div id="micMeter"></div></div><button class="mBtn sec" id="tMic">Probar micrófono</button></div>
        <div class="testCard"><b style="color:#e9edef">Cámara</b><video id="camPrev" autoplay playsinline muted></video><button class="mBtn sec" id="tCam">Probar cámara</button></div>
        <div class="testCard"><b style="color:#e9edef">Altavoz / bocina</b><div class="sub">Suena por la salida actual. En llamada puedes cambiar a bocina interna.</div><button class="mBtn sec" id="tSpk">Probar altavoz</button></div></div>`;
                     document.getElementById('tMic').onclick = testMic;
                     document.getElementById('tCam').onclick = testCam;
                     document.getElementById('tSpk').onclick = () => { try { beep(); } catch { } toast('¿Lo escuchaste?'); };
+                    void refreshSettingsCallDevices();
                     document.getElementById('swCamEspejo').onclick = e => {
                         setUserSetting('espejo_llamada', e.target.classList.contains('on') ? '0' : '1');
                         aplicarEspejoLlamada();
@@ -24212,18 +24507,56 @@
                 }
                 return `No se pudo iniciar la ${video ? 'videollamada' : 'llamada'}${error && error.message ? ': ' + error.message : '.'}`;
             }
-            function callCaptureConstraints(audio, video) {
+            function callCaptureConstraints(audio, video, opts = {}) {
                 const android = /Android/i.test(navigator.userAgent);
+                let audioConstraints = false;
+                if (audio) {
+                    audioConstraints = android ? true : { ...CALL_AUDIO_CONSTRAINTS };
+                    if (opts.audioDeviceId) {
+                        if (typeof audioConstraints !== 'object') audioConstraints = {};
+                        audioConstraints.deviceId = { ideal: opts.audioDeviceId };
+                    }
+                }
+                let videoConstraints = false;
+                if (video) {
+                    videoConstraints = {};
+                    if (opts.videoDeviceId) videoConstraints.deviceId = { ideal: opts.videoDeviceId };
+                    if (opts.facingMode) videoConstraints.facingMode = { ideal: opts.facingMode };
+                    if (!Object.keys(videoConstraints).length) videoConstraints = true;
+                }
+                return { audio: audioConstraints, video: videoConstraints };
+            }
+            async function getCallMedia(audio, video, opts) {
+                if (!audio && !video) return new MediaStream();
+                return navigator.mediaDevices.getUserMedia(callCaptureConstraints(audio, video, opts));
+            }
+            /* Dispositivos elegidos para las llamadas (se recuerdan por cuenta).
+               Se guardan como preferencia y se piden con `ideal` para que el
+               navegador pueda caer al dispositivo por defecto si ya no existe. */
+            function callDevicePrefs() {
                 return {
-                    audio: audio ? (android ? true : CALL_AUDIO_CONSTRAINTS) : false,
-                    video: !!video
+                    audioDeviceId: userSetting('call_mic_device', ''),
+                    videoDeviceId: userSetting('call_cam_device', '')
                 };
             }
-            async function getCallMedia(audio, video) {
-                if (!audio && !video) return new MediaStream();
-                return navigator.mediaDevices.getUserMedia(callCaptureConstraints(audio, video));
+            function callSpeakerPref() {
+                return selectedSpeakerId || userSetting('call_speaker_device', '');
+            }
+            function applyCallDeviceIds(c) {
+                if (!c || !c.stream) return;
+                const audio = c.stream.getAudioTracks().find(track => track.readyState !== 'ended');
+                const video = c.stream.getVideoTracks().find(track => track.readyState !== 'ended');
+                if (audio && audio.getSettings) {
+                    const id = audio.getSettings().deviceId;
+                    if (id) { c.audioDeviceId = id; setUserSetting('call_mic_device', id); }
+                }
+                if (video && video.getSettings) {
+                    const id = video.getSettings().deviceId;
+                    if (id) { c.videoDeviceId = id; setUserSetting('call_cam_device', id); }
+                }
             }
             let call = null;
+            let selectedSpeakerId = '';
             let ringTimer = null, audioCtx = null, ringOsc = null, ringGain = null;
 
             function tone(freqs, dur, gap, vol) {
@@ -24245,11 +24578,19 @@
             function soundOn() { return userSetting('sounds', '1', 'zlapy_sounds') !== '0'; }
             function autoPlayNextOn() { return userSetting('autoplay_audio', '1', 'zlapy_autoplay_audio') !== '0'; }
             /* Modo espejo de mi cámara en las llamadas (activado por
-               defecto: la vista previa «natural», como en un espejo). */
+               defecto: la vista previa «natural», como en un espejo). La
+               cámara trasera NO se espeja: el texto saldría al revés. */
             function callMirrorOn() { return userSetting('espejo_llamada', '1') !== '0'; }
+            function callLocalFacingRear() {
+                const c = call;
+                const track = c && c.stream && c.stream.getVideoTracks().find(item => item.readyState !== 'ended');
+                const settings = track && track.getSettings ? track.getSettings() : {};
+                return settings.facingMode === 'environment';
+            }
             function aplicarEspejoLlamada() {
+                const mirror = callMirrorOn() && !callLocalFacingRear();
                 const local = document.getElementById('localVideo');
-                if (local) local.classList.toggle('espejo', callMirrorOn());
+                if (local) local.classList.toggle('espejo', mirror);
             }
             /* Resalte de ediciones (viñetas del diff): ON por defecto. */
             function editHighlightOn() { return userSetting('resaltar_ediciones', '1') !== '0'; }
@@ -24612,6 +24953,7 @@
                     kind: trackOrStream && trackOrStream.kind || st.getTracks().map(track => track.kind).join(','),
                     tracks: st.getTracks().map(track => ({ kind: track.kind, state: track.readyState, muted: track.muted }))
                 });
+                layoutCallVideos();
                 startCallTimer();
             }
             function callDebug(message, details) {
@@ -24749,11 +25091,12 @@
                 }
                 let c = null, stream = null;
                 try {
-                    stream = await getCallMedia(true, video);
+                    stream = await getCallMedia(true, video, callDevicePrefs());
                     if (call) { stream.getTracks().forEach(t => t.stop()); return; }
                     const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
                     c = { id, peer, video, stream, pc: new RTCPeerConnection(RTC_CFG), pendingIce: [], pendingSdp: null, state: 'calling' };
                     call = c;
+                    applyCallDeviceIds(c);
                     configureCallPeerConnection(c);
                     stream.getTracks().forEach(track => {
                         const sender = c.pc.addTrack(track, stream);
@@ -24851,9 +25194,10 @@
                 const audioEnabled = c.ringAudioEnabled !== false;
                 const videoEnabled = c.video && c.ringVideoEnabled !== false;
                 try {
-                    const stream = await getCallMedia(audioEnabled, videoEnabled);
+                    const stream = await getCallMedia(audioEnabled, videoEnabled, callDevicePrefs());
                     if (call !== c) { stream.getTracks().forEach(t => t.stop()); return; }
                     c.stream = stream;
+                    applyCallDeviceIds(c);
                     stream.getTracks().forEach(track => {
                         const sender = c.pc.addTrack(track, stream);
                         if (track.kind === 'video') c.videoSender = sender;
@@ -24957,6 +25301,7 @@
             }
             function minimizeCall() {
                 if (!call) return;
+                toggleCallMore(false);
                 const p = profilesCache[call.peer] || {};
                 document.getElementById('banAvatar').innerHTML = `<img src="${escapeHtml(p.avatar || avatarUrl(call.peer))}" alt="">`;
                 document.getElementById('banName').textContent = callUsernameLabel(call.peer);
@@ -24965,16 +25310,19 @@
                 document.getElementById('callRing').classList.remove('on');
                 document.getElementById('callBanner').style.display = 'flex';
                 document.body.classList.add('in-call');
+                updateCallBannerMedia();
             }
             function maximizeCall() {
                 if (!call) { hideBanner(); return; }
                 document.getElementById('callBanner').style.display = 'none';
                 document.body.classList.remove('in-call');
+                updateCallBannerMedia();
                 if (call.state === 'ringing') document.getElementById('callRing').classList.add('on');
                 else document.getElementById('callLayer').classList.add('on');
             }
             function minimizeIncoming() {
                 if (!call) return;
+                toggleCallMore(false);
                 const p = profilesCache[call.peer] || {};
                 document.getElementById('banAvatar').innerHTML = `<img src="${escapeHtml(p.avatar || avatarUrl(call.peer))}" alt="">`;
                 document.getElementById('banName').textContent = callUsernameLabel(call.peer);
@@ -24988,6 +25336,7 @@
             function hideBanner() {
                 document.getElementById('callBanner').style.display = 'none';
                 document.body.classList.remove('in-call');
+                updateCallBannerMedia();
             }
             function setMediaSession(peer) {
                 try {
@@ -25066,6 +25415,7 @@
                             document.getElementById('callAvatar').innerHTML = `<img src="${escapeHtml(q.avatar)}">`;
                             document.getElementById('stageAvatar').innerHTML = `<img src="${escapeHtml(q.avatar)}">`;
                         }
+                        layoutCallVideos();
                     } catch (error) {
                         console.error('[call] No se pudo cargar el perfil del participante:', error);
                     }
@@ -25079,6 +25429,7 @@
                 } else {
                     document.getElementById('remoteVideo').style.display = 'none';
                 }
+                layoutCallVideos();
             }
             async function toggleMute() {
                 const c = call;
@@ -25104,7 +25455,9 @@
                         return;
                     }
 
-                    const microphoneStream = await getCallMedia(true, false);
+                    const microphoneStream = await getCallMedia(true, false, {
+                        audioDeviceId: c.audioDeviceId || callDevicePrefs().audioDeviceId
+                    });
                     newTrack = microphoneStream.getAudioTracks()[0];
                     if (!newTrack) throw new Error('No se encontró una pista de audio en el micrófono.');
                     if (call !== c) { newTrack.stop(); return; }
@@ -25120,6 +25473,7 @@
                         send({ type: 'call-sdp', to: c.peer, callId: c.id, sdp: { type: offer.type, sdp: offer.sdp } });
                     }
                     c.stream.addTrack(newTrack);
+                    applyCallDeviceIds(c);
                     setCallControlState('audio', true);
                     send({ type: 'call-mute', to: c.peer, callId: c.id, muted: false });
                 } catch (error) {
@@ -25141,9 +25495,13 @@
                 const bg = document.getElementById('stageBg');
                 if (!rv || !info || !bg) return;
                 const showVideo = !!enabled && !!(call && call.remoteVideoAvailable);
+                const swapped = document.getElementById('callStage').classList.contains('swap');
                 rv.style.visibility = showVideo ? 'visible' : 'hidden';
-                info.style.display = showVideo ? 'none' : 'flex';
-                bg.style.display = showVideo ? 'none' : 'block';
+                /* Con mi cámara en grande, el avatar del otro no debe taparla
+                   aunque su cámara esté apagada. */
+                info.style.display = (showVideo || swapped) ? 'none' : 'flex';
+                bg.style.display = (showVideo || swapped) ? 'none' : 'block';
+                layoutCallVideos();
             }
             function onCallVideo(m) {
                 if (!call || call.id !== m.callId || typeof m.videoEnabled !== 'boolean') return;
@@ -25154,6 +25512,10 @@
                 const c = call;
                 const button = document.getElementById('btnCam');
                 if (!c || !c.pc || !c.stream || !button || button.disabled) return;
+                /* Si se está compartiendo pantalla, este botón primero
+                   devuelve la cámara; apagarla en el mismo toque sería
+                   desconcertante (la cámara acaba de reaparecer). */
+                if (c.sharing) { await stopScreenShare(); return; }
                 setCallControlBusy('video', true);
                 let newTrack = null;
                 try {
@@ -25175,11 +25537,14 @@
                         setCallControlState('video', false);
                         c.video = false;
                         send({ type: 'call-video', to: c.peer, callId: c.id, videoEnabled: false });
+                        layoutCallVideos();
                         if (replaceError) throw replaceError;
                         return;
                     }
 
-                    const cameraStream = await getCallMedia(false, true);
+                    const cameraStream = await getCallMedia(false, true, {
+                        videoDeviceId: c.videoDeviceId || callDevicePrefs().videoDeviceId
+                    });
                     newTrack = cameraStream.getVideoTracks()[0];
                     if (!newTrack) throw new Error('No se encontró una pista de video en la cámara.');
                     if (call !== c) { newTrack.stop(); return; }
@@ -25196,12 +25561,14 @@
                     }
                     c.stream.addTrack(newTrack);
                     c.video = true;
+                    applyCallDeviceIds(c);
                     const localVideo = document.getElementById('localVideo');
                     localVideo.srcObject = c.stream;
                     localVideo.style.display = 'block';
                     localVideo.classList.remove('off');
                     setCallControlState('video', true);
                     send({ type: 'call-video', to: c.peer, callId: c.id, videoEnabled: true });
+                    layoutCallVideos();
                 } catch (error) {
                     if (newTrack && newTrack.readyState !== 'ended' && (!c.stream || !c.stream.getTracks().includes(newTrack)))
                         newTrack.stop();
@@ -25211,6 +25578,893 @@
                     if (call === c) setCallControlBusy('video', false);
                 }
             }
+
+            /* Intercambio de cámara y vista pequeña móvil.
+               - Tocar la vista pequeña (PiP) intercambia grande/pequeña.
+               - Arrastrarla y soltarla la ancla a la esquina más cercana
+                 (arriba/abajo × izquierda/derecha). */
+            function callHasLocalVideo() {
+                return !!(call && call.stream && call.stream.getVideoTracks().some(track => track.readyState !== 'ended'));
+            }
+            function callHasRemoteVideo() {
+                return !!(call && call.remoteVideoAvailable && call.remoteVideoEnabled !== false);
+            }
+            function updateCallBannerMedia() {
+                const float = document.getElementById('callFloat');
+                const video = document.getElementById('floatVideo');
+                const banner = document.getElementById('callBanner');
+                if (!float || !video || !banner) return;
+                const minimized = !!call && banner.style.display === 'flex';
+                const remote = document.getElementById('remoteVideo');
+                let stream = null, mirror = false;
+                if (minimized) {
+                    /* Primero la cámara del otro; si la tiene apagada, la mía.
+                       Sin ninguna cámara no hay ventana: solo el banner con
+                       foto, nombre y tiempo. */
+                    if (callHasRemoteVideo() && remote && remote.srcObject) stream = remote.srcObject;
+                    else if (callHasLocalVideo() && call.stream) {
+                        stream = call.stream;
+                        mirror = callMirrorOn() && !callLocalFacingRear();
+                    }
+                }
+                if (video.srcObject !== stream) video.srcObject = stream;
+                float.classList.toggle('on', !!stream);
+                video.classList.toggle('espejo', !!stream && mirror);
+                if (stream && video.paused) video.play().catch(() => { });
+                if (!stream) resetCallFloat();
+            }
+            let callFloatDrag = null;
+            function resetCallFloat() {
+                const float = document.getElementById('callFloat');
+                callFloatDrag = null;
+                if (!float) return;
+                float.classList.remove('dragging');
+                float.style.left = float.style.top = float.style.right = float.style.bottom = '';
+            }
+            function bindCallFloat() {
+                const float = document.getElementById('callFloat');
+                if (!float || float.dataset.drag === '1') return;
+                float.dataset.drag = '1';
+                float.addEventListener('pointerdown', event => {
+                    if (event.button !== undefined && event.button !== 0) return;
+                    const rect = float.getBoundingClientRect();
+                    callFloatDrag = {
+                        pointerId: event.pointerId,
+                        startX: event.clientX, startY: event.clientY,
+                        offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top,
+                        width: rect.width, height: rect.height, moved: false
+                    };
+                    try { float.setPointerCapture(event.pointerId); } catch { }
+                    event.preventDefault();
+                });
+                float.addEventListener('pointermove', event => {
+                    const drag = callFloatDrag;
+                    if (!drag || event.pointerId !== drag.pointerId) return;
+                    const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY;
+                    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+                    drag.moved = true;
+                    float.classList.add('dragging');
+                    const margin = 8;
+                    const left = Math.min(Math.max(event.clientX - drag.offsetX, margin),
+                        Math.max(margin, window.innerWidth - drag.width - margin));
+                    const top = Math.min(Math.max(event.clientY - drag.offsetY, margin),
+                        Math.max(margin, window.innerHeight - drag.height - margin));
+                    float.style.left = left + 'px';
+                    float.style.top = top + 'px';
+                    float.style.right = 'auto';
+                    float.style.bottom = 'auto';
+                    event.preventDefault();
+                });
+                const up = event => {
+                    const drag = callFloatDrag;
+                    if (!drag || event.pointerId !== drag.pointerId) return;
+                    callFloatDrag = null;
+                    float.classList.remove('dragging');
+                    try { float.releasePointerCapture(event.pointerId); } catch { }
+                    if (!drag.moved) { resetCallFloat(); maximizeCall(); return; }
+                    /* Anclar a la esquina más cercana de la pantalla. */
+                    const rect = float.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+                    for (const c of ['tl', 'tr', 'bl', 'br']) float.classList.remove('pip-' + c);
+                    float.classList.add((cy < window.innerHeight / 2 ? 'pip-t' : 'pip-b') + (cx < window.innerWidth / 2 ? 'l' : 'r'));
+                    float.style.left = float.style.top = float.style.right = float.style.bottom = '';
+                };
+                float.addEventListener('pointerup', up);
+                float.addEventListener('pointercancel', up);
+            }
+            /* `#callFloat` está al final del body, DESPUÉS de este script: si
+               se enlaza aquí directamente el elemento aún no existe y la
+               ventana no se podía ni arrastrar ni tocar. Se espera al DOM. */
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindCallFloat);
+            else bindCallFloat();
+            function layoutCallVideos() {
+                const stage = document.getElementById('callStage');
+                const local = document.getElementById('localVideo');
+                const remote = document.getElementById('remoteVideo');
+                const info = document.getElementById('stageInfo');
+                const bg = document.getElementById('stageBg');
+                if (!stage || !local || !remote) return;
+                const hasLocal = callHasLocalVideo();
+                const hasRemote = callHasRemoteVideo();
+                /* El intercambio solo necesita MI cámara: aunque el otro
+                   tenga la suya apagada, mi vídeo puede pasar a grande y su
+                   celda queda pequeña (oculta mientras no envíe vídeo). */
+                if (!hasLocal && call) call.videoSwap = false;
+                const swapped = !!(call && call.videoSwap && hasLocal);
+                stage.classList.toggle('swap', swapped);
+                const corner = (call && call.pipCorner) || 'br';
+                for (const c of ['tl', 'tr', 'bl', 'br']) stage.classList.toggle('pip-' + c, c === corner);
+                local.classList.toggle('callMain', swapped);
+                local.classList.toggle('callPip', !swapped);
+                remote.classList.toggle('callPip', swapped);
+                remote.classList.toggle('callMain', !swapped);
+                const pipInfo = document.getElementById('remotePipInfo');
+                if (pipInfo) {
+                    const show = swapped && !hasRemote;
+                    pipInfo.classList.toggle('on', show);
+                    if (show) {
+                        /* Se copia lo que ya muestra el escenario grande:
+                           avatar, nombre y estado siempre actualizados. */
+                        document.getElementById('remotePipAvatar').innerHTML =
+                            document.getElementById('stageAvatar').innerHTML;
+                        document.getElementById('remotePipName').textContent =
+                            document.getElementById('stageName').textContent;
+                        document.getElementById('remotePipState').textContent =
+                            document.getElementById('stageState').textContent;
+                    } else {
+                        pipInfo.classList.remove('dragging');
+                        pipInfo.style.left = pipInfo.style.top = pipInfo.style.right = pipInfo.style.bottom = '';
+                    }
+                }
+                const remoteVisible = hasRemote && remote.style.visibility !== 'hidden';
+                if (swapped || remoteVisible) {
+                    if (info) info.style.display = 'none';
+                    if (bg) bg.style.display = 'none';
+                } else if (!hasRemote) {
+                    /* Al deshacer el intercambio sin vídeo remoto, el avatar
+                       grande vuelve al centro del escenario. */
+                    if (info) info.style.display = 'flex';
+                    if (bg) bg.style.display = 'block';
+                }
+                updateCallMoreState();
+                updateCallBannerMedia();
+            }
+            function swapCallVideos() {
+                if (!call || !callHasLocalVideo()) return;
+                call.videoSwap = !call.videoSwap;
+                callZoomReset();
+                layoutCallVideos();
+            }
+            let callPipDrag = null;
+            function onCallPipDown(event) {
+                const el = event.currentTarget;
+                if (!el || !el.classList.contains('callPip') || !call) return;
+                if (event.button !== undefined && event.button !== 0) return;
+                const stage = document.getElementById('callStage');
+                if (!stage) return;
+                const rect = el.getBoundingClientRect();
+                callPipDrag = {
+                    el,
+                    pointerId: event.pointerId,
+                    startX: event.clientX,
+                    startY: event.clientY,
+                    offsetX: event.clientX - rect.left,
+                    offsetY: event.clientY - rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                    moved: false
+                };
+                try { el.setPointerCapture(event.pointerId); } catch { }
+                event.preventDefault();
+            }
+            function onCallPipMove(event) {
+                const drag = callPipDrag;
+                if (!drag || event.pointerId !== drag.pointerId) return;
+                const dx = event.clientX - drag.startX;
+                const dy = event.clientY - drag.startY;
+                if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+                drag.moved = true;
+                drag.el.classList.add('dragging');
+                const stageRect = drag.el.parentElement.getBoundingClientRect();
+                const margin = 10;
+                const left = Math.min(Math.max(event.clientX - drag.offsetX - stageRect.left, margin),
+                    Math.max(margin, stageRect.width - drag.width - margin));
+                const top = Math.min(Math.max(event.clientY - drag.offsetY - stageRect.top, margin),
+                    Math.max(margin, stageRect.height - drag.height - margin));
+                drag.el.style.left = left + 'px';
+                drag.el.style.top = top + 'px';
+                drag.el.style.right = 'auto';
+                drag.el.style.bottom = 'auto';
+                event.preventDefault();
+            }
+            function onCallPipUp(event) {
+                const drag = callPipDrag;
+                if (!drag || event.pointerId !== drag.pointerId) return;
+                callPipDrag = null;
+                drag.el.classList.remove('dragging');
+                try { drag.el.releasePointerCapture(event.pointerId); } catch { }
+                if (!drag.moved) {
+                    swapCallVideos();
+                    return;
+                }
+                if (call) {
+                    const stageRect = drag.el.parentElement.getBoundingClientRect();
+                    const rect = drag.el.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2 - stageRect.left;
+                    const cy = rect.top + rect.height / 2 - stageRect.top;
+                    call.pipCorner = (cy < stageRect.height / 2 ? 't' : 'b') + (cx < stageRect.width / 2 ? 'l' : 'r');
+                }
+                drag.el.style.left = drag.el.style.top = drag.el.style.right = drag.el.style.bottom = '';
+                layoutCallVideos();
+            }
+            function bindCallVideoGestures() {
+                for (const id of ['localVideo', 'remoteVideo', 'remotePipInfo']) {
+                    const el = document.getElementById(id);
+                    if (!el || el.dataset.callGesture === '1') continue;
+                    el.dataset.callGesture = '1';
+                    el.addEventListener('pointerdown', onCallPipDown);
+                    el.addEventListener('pointermove', onCallPipMove);
+                    el.addEventListener('pointerup', onCallPipUp);
+                    el.addEventListener('pointercancel', onCallPipUp);
+                }
+            }
+            bindCallVideoGestures();
+
+            /* ---- Zoom de la vista grande ----
+               Doble toque alterna 1×/2×, pellizco amplía hasta 4× y con zoom
+               se arrastra para recorrer la imagen. En escritorio la rueda
+               también acerca/aleja. Se resetea al intercambiar o colgar. */
+            const callZoom = { scale: 1, x: 0, y: 0 };
+            const zoomPointers = new Map();
+            let zoomGesture = null, zoomLastTap = 0;
+            function callZoomReset() {
+                callZoom.scale = 1; callZoom.x = 0; callZoom.y = 0;
+                zoomPointers.clear(); zoomGesture = null;
+                for (const id of ['localVideo', 'remoteVideo']) {
+                    const el = document.getElementById(id);
+                    if (el) el.style.transform = '';
+                }
+            }
+            function callZoomClamp() {
+                /* Límites de arrastre: con zoom, la imagen puede recorrerse
+                   pero NUNCA dejar un hueco vacío alrededor. Se calcula con el
+                   tamaño real del contenido (object-fit: contain), así al bajar
+                   el zoom los desplazamientos se corrigen solos y la imagen
+                   vuelve a quedar centrada en lugar de "perderse". */
+                const el = document.querySelector('#callStage video.callMain');
+                if (!el) return;
+                const W = el.clientWidth || 1, H = el.clientHeight || 1;
+                let cw = W, ch = H;
+                if (el.videoWidth && el.videoHeight) {
+                    const fit = Math.min(W / el.videoWidth, H / el.videoHeight);
+                    cw = el.videoWidth * fit;
+                    ch = el.videoHeight * fit;
+                }
+                const maxX = Math.max(0, (cw * callZoom.scale - W) / 2);
+                const maxY = Math.max(0, (ch * callZoom.scale - H) / 2);
+                callZoom.x = Math.min(maxX, Math.max(-maxX, callZoom.x));
+                callZoom.y = Math.min(maxY, Math.max(-maxY, callZoom.y));
+            }
+            function callZoomApply() {
+                const el = document.querySelector('#callStage video.callMain');
+                if (!el) return;
+                callZoomClamp();
+                const mirror = el.classList.contains('espejo') ? ' scaleX(-1)' : '';
+                el.style.transform = callZoom.scale === 1 ? (mirror ? 'scaleX(-1)' : '')
+                    : `translate(${callZoom.x}px, ${callZoom.y}px) scale(${callZoom.scale})${mirror}`;
+            }
+            function callZoomTo(scale, cx, cy) {
+                const el = document.querySelector('#callStage video.callMain');
+                callZoom.scale = Math.min(4, Math.max(1, scale));
+                if (callZoom.scale === 1) { callZoom.x = 0; callZoom.y = 0; }
+                else if (el && typeof cx === 'number') {
+                    /* Acercar hacia el punto tocado: el contenido bajo el dedo
+                       permanece bajo el dedo. */
+                    const r = el.getBoundingClientRect();
+                    const px = cx - (r.left + r.width / 2), py = cy - (r.top + r.height / 2);
+                    callZoom.x = px - (px - callZoom.x) * (callZoom.scale / (zoomGesture ? zoomGesture.scale : 1));
+                    callZoom.y = py - (py - callZoom.y) * (callZoom.scale / (zoomGesture ? zoomGesture.scale : 1));
+                }
+                callZoomApply();
+            }
+            function bindCallZoom() {
+                const stage = document.getElementById('callStage');
+                if (!stage || stage.dataset.zoom === '1') return;
+                stage.dataset.zoom = '1';
+                const isMain = t => t && t.id && (t.id === 'localVideo' || t.id === 'remoteVideo') &&
+                    t.classList.contains('callMain');
+                stage.addEventListener('pointerdown', event => {
+                    if (!isMain(event.target)) return;
+                    zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                    try { stage.setPointerCapture(event.pointerId); } catch { }
+                    if (zoomPointers.size === 2) {
+                        const [a, b] = [...zoomPointers.values()];
+                        zoomGesture = {
+                            mode: 'pinch',
+                            dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+                            midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2,
+                            scale: callZoom.scale, x: callZoom.x, y: callZoom.y
+                        };
+                    } else if (zoomPointers.size === 1) {
+                        zoomGesture = { mode: 'pan', x: callZoom.x, y: callZoom.y,
+                            startX: event.clientX, startY: event.clientY,
+                            scale: callZoom.scale, moved: false, at: Date.now() };
+                    }
+                });
+                stage.addEventListener('pointermove', event => {
+                    if (!zoomPointers.has(event.pointerId)) return;
+                    zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                    const g = zoomGesture;
+                    if (!g) return;
+                    if (g.mode === 'pinch' && zoomPointers.size >= 2) {
+                        const [a, b] = [...zoomPointers.values()];
+                        const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+                        const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+                        callZoom.scale = Math.min(4, Math.max(1, g.scale * dist / g.dist));
+                        callZoom.x = g.x + (midX - g.midX);
+                        callZoom.y = g.y + (midY - g.midY);
+                        if (callZoom.scale === 1) { callZoom.x = 0; callZoom.y = 0; }
+                        callZoomApply();
+                    } else if (g.mode === 'pan' && callZoom.scale > 1) {
+                        callZoom.x = g.x + (event.clientX - g.startX);
+                        callZoom.y = g.y + (event.clientY - g.startY);
+                        g.moved = true;
+                        callZoomApply();
+                    } else if (g.mode === 'pan' && Math.hypot(event.clientX - g.startX, event.clientY - g.startY) > 8) {
+                        g.moved = true;
+                    }
+                });
+                const up = event => {
+                    if (!zoomPointers.has(event.pointerId)) return;
+                    const g = zoomGesture;
+                    zoomPointers.delete(event.pointerId);
+                    if (!zoomPointers.size) zoomGesture = null;
+                    else if (zoomPointers.size === 1 && g && g.mode === 'pinch') {
+                        const [point] = [...zoomPointers.values()];
+                        zoomGesture = { mode: 'pan', x: callZoom.x, y: callZoom.y,
+                            startX: point.x, startY: point.y, scale: callZoom.scale, moved: true, at: 0 };
+                    }
+                    if (!g || g.mode !== 'pan' || g.moved || callZoom.scale > 1) return;
+                    /* Doble toque sobre la vista grande: alterna 1× / 2×. */
+                    const now = Date.now();
+                    if (now - zoomLastTap < 300) {
+                        zoomLastTap = 0;
+                        callZoomTo(callZoom.scale === 1 ? 2 : 1, event.clientX, event.clientY);
+                    } else zoomLastTap = now;
+                };
+                stage.addEventListener('pointerup', up);
+                stage.addEventListener('pointercancel', up);
+                stage.addEventListener('dblclick', event => {
+                    if (!isMain(event.target)) return;
+                    event.preventDefault();
+                    callZoomTo(callZoom.scale === 1 ? 2 : 1, event.clientX, event.clientY);
+                });
+                stage.addEventListener('wheel', event => {
+                    if (!document.querySelector('#callStage video.callMain')) return;
+                    event.preventDefault();
+                    callZoomTo(callZoom.scale * (event.deltaY < 0 ? 1.15 : 0.87), event.clientX, event.clientY);
+                }, { passive: false });
+            }
+            bindCallZoom();
+
+            /* ---- Opciones de llamada: cámara, pantalla y PiP ---- */
+            function toggleCallMore(force) {
+                const panel = document.getElementById('callMore');
+                if (!panel) return;
+                const on = typeof force === 'boolean' ? force : !panel.classList.contains('on');
+                panel.classList.toggle('on', on);
+                if (on) updateCallMoreState();
+            }
+            function screenShareSupported() {
+                return !!(navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function' && !isAndroidDevice());
+            }
+            function isAndroidDevice() {
+                return /Android/i.test(navigator.userAgent || '');
+            }
+            function updateCallMoreState() {
+                const flip = document.getElementById('callMoreFlip');
+                const share = document.getElementById('callMoreShare');
+                const pip = document.getElementById('callMorePip');
+                const hasLocal = callHasLocalVideo();
+                const hasRemote = callHasRemoteVideo();
+                const sharing = !!(call && call.sharing);
+                if (flip) flip.disabled = !hasLocal || sharing;
+                if (share) {
+                    share.disabled = !call;
+                    share.classList.toggle('active', sharing);
+                    const text = sharing ? 'Detener compartición'
+                        : (screenShareSupported() ? 'Compartir pantalla' : 'Compartir cámara trasera');
+                    share.title = text;
+                    share.setAttribute('aria-label', text);
+                }
+                if (pip) {
+                    const supported = !!(document.pictureInPictureEnabled && typeof HTMLVideoElement !== 'undefined' &&
+                        HTMLVideoElement.prototype.requestPictureInPicture);
+                    const active = !!(document.pictureInPictureElement && document.pictureInPictureElement.id === 'remoteVideo');
+                    pip.disabled = !supported || !hasRemote;
+                    pip.classList.toggle('active', active);
+                    const text = active ? 'Salir de ventana flotante' : 'Ventana flotante';
+                    pip.title = text;
+                    pip.setAttribute('aria-label', text);
+                }
+            }
+            function callCurrentDeviceId(kind) {
+                const c = call;
+                if (!c || !c.stream) return '';
+                const track = c.stream.getTracks().find(item => item.kind === kind && item.readyState !== 'ended');
+                return (track && track.getSettings && track.getSettings().deviceId) || '';
+            }
+            function fillDeviceSelect(select, devices, selectedId, defaultLabel) {
+                if (!select) return;
+                const desired = selectedId || select.value;
+                select.innerHTML = '';
+                const def = document.createElement('option');
+                def.value = '';
+                def.textContent = defaultLabel;
+                select.appendChild(def);
+                devices.forEach((device, index) => {
+                    const opt = document.createElement('option');
+                    opt.value = device.deviceId;
+                    opt.textContent = device.label ||
+                        defaultLabel.replace(/ predeterminad[oa]$/, '') + ' ' + (index + 1);
+                    select.appendChild(opt);
+                });
+                select.value = devices.some(device => device.deviceId === desired) ? desired : '';
+            }
+            /* Los dispositivos se eligen en Ajustes › Video y voz, no dentro
+               de la llamada. Si ya hay una llamada activa, el cambio se aplica
+               en caliente; si no, queda guardado para la próxima. */
+            async function refreshSettingsCallDevices() {
+                const micSelect = document.getElementById('setCallMic');
+                const camSelect = document.getElementById('setCallCam');
+                const spkSelect = document.getElementById('setCallSpk');
+                const spkRow = document.getElementById('setCallSpkRow');
+                if (!micSelect || !camSelect || !spkSelect) return;
+                if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+                    micSelect.disabled = camSelect.disabled = spkSelect.disabled = true;
+                    return;
+                }
+                let devices = [];
+                try { devices = await navigator.mediaDevices.enumerateDevices(); } catch { devices = []; }
+                const micId = callCurrentDeviceId('audio') || callDevicePrefs().audioDeviceId;
+                const camId = callCurrentDeviceId('video') || callDevicePrefs().videoDeviceId;
+                fillDeviceSelect(micSelect, devices.filter(d => d.kind === 'audioinput'), micId, 'Micrófono predeterminado');
+                fillDeviceSelect(camSelect, devices.filter(d => d.kind === 'videoinput'), camId, 'Cámara predeterminada');
+                const outputs = devices.filter(d => d.kind === 'audiooutput');
+                const supportsSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
+                if (spkRow) spkRow.style.display = supportsSink && outputs.length ? '' : 'none';
+                fillDeviceSelect(spkSelect, outputs, callSpeakerPref(), 'Altavoz predeterminado');
+                if (micSelect.dataset.bound === '1') return;
+                micSelect.dataset.bound = camSelect.dataset.bound = spkSelect.dataset.bound = '1';
+                micSelect.addEventListener('change', async () => {
+                    const value = micSelect.value;
+                    if (call && call.stream && call.stream.getAudioTracks().some(t => t.readyState !== 'ended')) {
+                        await replaceCallAudioTrack(value);
+                    } else {
+                        setUserSetting('call_mic_device', value);
+                        toast(value ? 'Micrófono guardado para las llamadas.' : 'Se usará el micrófono predeterminado.');
+                    }
+                });
+                camSelect.addEventListener('change', async () => {
+                    const value = camSelect.value;
+                    if (call && call.stream && call.stream.getVideoTracks().some(t => t.readyState !== 'ended')) {
+                        await switchCallVideoDevice(value);
+                    } else {
+                        setUserSetting('call_cam_device', value);
+                        toast(value ? 'Cámara guardada para las llamadas.' : 'Se usará la cámara predeterminada.');
+                    }
+                });
+                spkSelect.addEventListener('change', () => selectCallSpeaker(spkSelect.value));
+            }
+            async function replaceCallAudioTrack(deviceId) {
+                const c = call;
+                if (!c || !c.pc || !c.stream) return false;
+                const current = c.stream.getAudioTracks().find(track => track.readyState !== 'ended');
+                if (!current) {
+                    c.audioDeviceId = deviceId || '';
+                    setUserSetting('call_mic_device', c.audioDeviceId);
+                    toast('El micrófono elegido se usará al activarlo.');
+                    return false;
+                }
+                setCallControlBusy('audio', true);
+                let newTrack = null;
+                try {
+                    const media = await getCallMedia(true, false, { audioDeviceId: deviceId });
+                    newTrack = media.getAudioTracks()[0];
+                    if (!newTrack) throw new Error('No se encontró una pista de audio en el micrófono.');
+                    if (call !== c) { newTrack.stop(); return false; }
+                    const sender = c.audioSender || c.pc.getSenders().find(item => item.track && item.track.kind === 'audio');
+                    if (sender) {
+                        await sender.replaceTrack(newTrack);
+                        c.audioSender = sender;
+                    } else {
+                        c.audioSender = c.pc.addTrack(newTrack, c.stream);
+                        const offer = await c.pc.createOffer();
+                        await c.pc.setLocalDescription(offer);
+                        send({ type: 'call-sdp', to: c.peer, callId: c.id, sdp: { type: offer.type, sdp: offer.sdp } });
+                    }
+                    c.stream.removeTrack(current);
+                    current.stop();
+                    c.stream.addTrack(newTrack);
+                    c.audioDeviceId = (newTrack.getSettings && newTrack.getSettings().deviceId) || deviceId || '';
+                    setUserSetting('call_mic_device', c.audioDeviceId);
+                    toast('Micrófono cambiado');
+                    refreshSettingsCallDevices();
+                    return true;
+                } catch (error) {
+                    if (newTrack && newTrack.readyState !== 'ended' && !c.stream.getTracks().includes(newTrack))
+                        newTrack.stop();
+                    console.error('[call] No se pudo cambiar el micrófono:', error);
+                    toast('No se pudo cambiar el micrófono: ' + (error.message || error.name));
+                    return false;
+                } finally {
+                    if (call === c) setCallControlBusy('audio', false);
+                }
+            }
+            async function replaceCallVideoTrack(videoConstraints) {
+                const c = call;
+                if (!c || !c.pc || !c.stream) return false;
+                if (c.sharing) await stopScreenShare(true);
+                const current = c.stream.getVideoTracks().find(track => track.readyState !== 'ended');
+                if (!current) return false;
+                const previous = current.getSettings ? { ...current.getSettings() } : {};
+                setCallControlBusy('video', true);
+                let newTrack = null;
+                const sender = c.videoSender || c.pc.getSenders().find(item => item.track && item.track.kind === 'video');
+                try {
+                    /* Android solo permite una cámara abierta a la vez: si se
+                       pide la trasera con la frontal aún capturando, el
+                       getUserMedia falla con NotReadableError y la cámara no
+                       cambia nunca. Se suelta la pista actual ANTES de pedir
+                       la nueva (replaceTrack(null) no corta la llamada). */
+                    if (sender) { try { await sender.replaceTrack(null); } catch { } }
+                    c.stream.removeTrack(current);
+                    current.stop();
+                    const media = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
+                    newTrack = media.getVideoTracks()[0];
+                    if (!newTrack) throw new Error('No se encontró una pista de video en la cámara.');
+                    if (call !== c) { newTrack.stop(); return false; }
+                    if (sender) {
+                        await sender.replaceTrack(newTrack);
+                        c.videoSender = sender;
+                    } else {
+                        c.videoSender = c.pc.addTrack(newTrack, c.stream);
+                        const offer = await c.pc.createOffer();
+                        await c.pc.setLocalDescription(offer);
+                        send({ type: 'call-sdp', to: c.peer, callId: c.id, sdp: { type: offer.type, sdp: offer.sdp } });
+                    }
+                    c.stream.addTrack(newTrack);
+                    c.video = true;
+                    c.videoDeviceId = (newTrack.getSettings && newTrack.getSettings().deviceId) || '';
+                    if (c.videoDeviceId) setUserSetting('call_cam_device', c.videoDeviceId);
+                    const localVideo = document.getElementById('localVideo');
+                    localVideo.srcObject = c.stream;
+                    localVideo.style.display = 'block';
+                    localVideo.classList.remove('off');
+                    aplicarEspejoLlamada();
+                    setCallControlState('video', true);
+                    send({ type: 'call-video', to: c.peer, callId: c.id, videoEnabled: true });
+                    layoutCallVideos();
+                    refreshSettingsCallDevices();
+                    return true;
+                } catch (error) {
+                    if (newTrack && newTrack.readyState !== 'ended' && !c.stream.getTracks().includes(newTrack))
+                        newTrack.stop();
+                    /* Devolver la cámara anterior: sin esto, un cambio
+                       fallido dejaba la llamada sin vídeo local. */
+                    try {
+                        const restore = previous.deviceId
+                            ? { deviceId: { ideal: previous.deviceId } }
+                            : (previous.facingMode ? { facingMode: { ideal: previous.facingMode } } : true);
+                        const media = await navigator.mediaDevices.getUserMedia({ audio: false, video: restore });
+                        const restored = media.getVideoTracks()[0];
+                        if (restored) {
+                            if (sender) await sender.replaceTrack(restored);
+                            c.stream.addTrack(restored);
+                            const localVideo = document.getElementById('localVideo');
+                            localVideo.srcObject = c.stream;
+                            localVideo.style.display = 'block';
+                            localVideo.classList.remove('off');
+                            aplicarEspejoLlamada();
+                        }
+                    } catch { }
+                    console.error('[call] No se pudo cambiar la cámara:', error);
+                    toast('No se pudo cambiar la cámara: ' + (error.message || error.name));
+                    return false;
+                } finally {
+                    if (call === c) setCallControlBusy('video', false);
+                }
+            }
+            async function switchCallVideoDevice(deviceId) {
+                const c = call;
+                if (!c || !c.pc) return;
+                if (c.sharing) await stopScreenShare(true);
+                const current = c.stream && c.stream.getVideoTracks().find(track => track.readyState !== 'ended');
+                if (!current) {
+                    c.videoDeviceId = deviceId || '';
+                    setUserSetting('call_cam_device', c.videoDeviceId);
+                    toast(deviceId ? 'La cámara elegida se usará al encenderla.' : 'Se usará la cámara predeterminada.');
+                    return;
+                }
+                const constraints = deviceId ? { deviceId: { ideal: deviceId } } : true;
+                const ok = await replaceCallVideoTrack(constraints);
+                if (ok) toast('Cámara cambiada');
+            }
+            async function flipCallCamera() {
+                const c = call;
+                if (!c || !c.pc) return;
+                if (c.sharing) { toast('Detén la compartición para cambiar de cámara.'); return; }
+                const current = c.stream && c.stream.getVideoTracks().find(track => track.readyState !== 'ended');
+                if (!current) { toast('Enciende la cámara para cambiar de dispositivo.'); return; }
+                const settings = current.getSettings ? current.getSettings() : {};
+                let constraints = null;
+                if (settings.facingMode === 'user') constraints = { facingMode: { ideal: 'environment' } };
+                else if (settings.facingMode === 'environment') constraints = { facingMode: { ideal: 'user' } };
+                else {
+                    let devices = [];
+                    try {
+                        devices = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'videoinput');
+                    } catch { devices = []; }
+                    if (devices.length < 2) { toast('No hay otra cámara disponible.'); return; }
+                    const index = devices.findIndex(device => device.deviceId === settings.deviceId);
+                    const next = devices[(index + 1 + devices.length) % devices.length];
+                    constraints = { deviceId: { ideal: next.deviceId } };
+                }
+                const ok = await replaceCallVideoTrack(constraints);
+                if (ok) toast('Cámara cambiada');
+            }
+            async function selectCallSpeaker(deviceId) {
+                selectedSpeakerId = deviceId || '';
+                setUserSetting('call_speaker_device', selectedSpeakerId);
+                await applySink(selectedSpeakerId);
+                usingEarpiece = !!(selectedSpeakerId && selectedSpeakerId === earpieceId);
+                const button = document.getElementById('btnSpeaker');
+                if (button) button.classList.toggle('off', usingEarpiece);
+                updateCallMoreState();
+            }
+            async function startScreenShare() {
+                const c = call;
+                if (!c || !c.pc || c.sharing) return;
+                if (!screenShareSupported()) {
+                    if (isAndroidDevice()) return startRearCameraShare();
+                    toast('Este navegador no permite compartir pantalla.');
+                    return;
+                }
+                let displayStream = null;
+                try {
+                    displayStream = await navigator.mediaDevices.getDisplayMedia({
+                        video: { frameRate: { ideal: 15, max: 30 } },
+                        audio: false
+                    });
+                } catch (error) {
+                    if (error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) return;
+                    toast('No se pudo compartir la pantalla: ' + (error.message || error.name));
+                    return;
+                }
+                const screenTrack = displayStream.getVideoTracks()[0];
+                if (!screenTrack) { toast('No se pudo obtener la pantalla.'); return; }
+                if (call !== c) { screenTrack.stop(); return; }
+                if (!c.stream) c.stream = new MediaStream();
+                try {
+                    const currentCamera = c.stream.getVideoTracks().find(track => track.readyState !== 'ended');
+                    c.cameraTrack = currentCamera || null;
+                    c.cameraWasEnabled = !!currentCamera;
+                    let sender = c.videoSender || c.pc.getSenders().find(item => item.track && item.track.kind === 'video');
+                    if (sender) {
+                        await sender.replaceTrack(screenTrack);
+                        c.videoSender = sender;
+                    } else {
+                        c.videoSender = c.pc.addTrack(screenTrack, c.stream);
+                        const offer = await c.pc.createOffer();
+                        await c.pc.setLocalDescription(offer);
+                        send({ type: 'call-sdp', to: c.peer, callId: c.id, sdp: { type: offer.type, sdp: offer.sdp } });
+                    }
+                    if (currentCamera) c.stream.removeTrack(currentCamera);
+                    c.stream.addTrack(screenTrack);
+                    c.screenTrack = screenTrack;
+                    c.sharing = true;
+                    c.shareKind = 'screen';
+                    c.video = true;
+                    /* Al compartir, la pantalla pasa a ser la vista grande y
+                       la cámara del otro interlocutor la pequeña. Se recuerda
+                       la elección previa para devolverla al detener. */
+                    c.swapBeforeShare = !!c.videoSwap;
+                    c.videoSwap = true;
+                    screenTrack.onended = () => { if (call === c && c.sharing) stopScreenShare(); };
+                    const localVideo = document.getElementById('localVideo');
+                    localVideo.srcObject = c.stream;
+                    localVideo.style.display = 'block';
+                    localVideo.classList.remove('off');
+                    setCallControlState('video', true);
+                    send({ type: 'call-video', to: c.peer, callId: c.id, videoEnabled: true });
+                    layoutCallVideos();
+                    refreshSettingsCallDevices();
+                    toast('Compartiendo pantalla');
+                } catch (error) {
+                    try { screenTrack.stop(); } catch { }
+                    console.error('[call] No se pudo iniciar la compartición:', error);
+                    toast('No se pudo compartir la pantalla: ' + (error.message || error.name));
+                }
+            }
+            async function stopScreenShare(silent) {
+                const c = call;
+                if (!c || !c.sharing) return;
+                if (c.shareKind === 'camera') {
+                    /* Android: «compartir pantalla» es en realidad la cámara
+                       trasera. Al detener se recupera la cámara que hubiera
+                       antes (frontal o la que fuera). */
+                    const restore = c.shareRestore || true;
+                    c.sharing = false;
+                    c.shareKind = null;
+                    c.shareRestore = null;
+                    if (typeof c.swapBeforeShare === 'boolean') {
+                        c.videoSwap = c.swapBeforeShare;
+                        c.swapBeforeShare = null;
+                    }
+                    await replaceCallVideoTrack(restore);
+                    layoutCallVideos();
+                    if (!silent) toast('Compartición detenida');
+                    return;
+                }
+                const screen = c.screenTrack;
+                c.sharing = false;
+                c.shareKind = null;
+                c.screenTrack = null;
+                if (typeof c.swapBeforeShare === 'boolean') {
+                    c.videoSwap = c.swapBeforeShare;
+                    c.swapBeforeShare = null;
+                }
+                if (screen) {
+                    if (c.stream) c.stream.removeTrack(screen);
+                    try { screen.stop(); } catch { }
+                }
+                const camera = c.cameraTrack && c.cameraTrack.readyState !== 'ended' ? c.cameraTrack : null;
+                c.cameraTrack = null;
+                const sender = c.videoSender || (c.pc && c.pc.getSenders().find(item => item.track && item.track.kind === 'video'));
+                try {
+                    if (camera) {
+                        if (sender) await sender.replaceTrack(camera);
+                        if (c.stream) c.stream.addTrack(camera);
+                        c.video = true;
+                        const localVideo = document.getElementById('localVideo');
+                        localVideo.srcObject = c.stream;
+                        localVideo.style.display = 'block';
+                        localVideo.classList.remove('off');
+                        setCallControlState('video', true);
+                        send({ type: 'call-video', to: c.peer, callId: c.id, videoEnabled: true });
+                    } else {
+                        if (sender) await sender.replaceTrack(null);
+                        c.video = false;
+                        const localVideo = document.getElementById('localVideo');
+                        localVideo.srcObject = c.stream || null;
+                        localVideo.style.display = 'none';
+                        localVideo.classList.add('off');
+                        setCallControlState('video', false);
+                        send({ type: 'call-video', to: c.peer, callId: c.id, videoEnabled: false });
+                    }
+                } catch (error) {
+                    console.error('[call] No se pudo restaurar la cámara tras compartir:', error);
+                }
+                layoutCallVideos();
+                refreshSettingsCallDevices();
+                if (!silent) toast(camera ? 'Compartición detenida' : 'Compartición detenida. Cámara apagada.');
+            }
+            /* Android no expone getDisplayMedia en ningún navegador (2026):
+               la única forma de «mostrar lo que veo» es la cámara trasera.
+               Se ofrece como sustituto real de compartir pantalla. */
+            async function startRearCameraShare() {
+                const c = call;
+                if (!c || !c.pc || c.sharing) return;
+                const track = c.stream && c.stream.getVideoTracks().find(t => t.readyState !== 'ended');
+                if (!track) { toast('Enciende la cámara para poder compartir la cámara trasera.'); return; }
+                const settings = track.getSettings ? track.getSettings() : {};
+                if (settings.facingMode === 'environment') { toast('Ya estás usando la cámara trasera.'); return; }
+                const restore = settings.deviceId
+                    ? { deviceId: { ideal: settings.deviceId } }
+                    : (settings.facingMode ? { facingMode: { ideal: settings.facingMode } } : true);
+                const ok = await replaceCallVideoTrack({ facingMode: { ideal: 'environment' } });
+                if (!ok) return;
+                c.sharing = true;
+                c.shareKind = 'camera';
+                c.shareRestore = restore;
+                c.swapBeforeShare = !!c.videoSwap;
+                c.videoSwap = true;
+                layoutCallVideos();
+                toast('Compartiendo cámara trasera');
+            }
+            function toggleScreenShare() {
+                const active = call;
+                if (!active) return;
+                if (active.sharing) { stopScreenShare(); return; }
+                if (screenShareSupported()) { startScreenShare(); return; }
+                if (isAndroidDevice()) {
+                    Modal.confirmar({
+                        titulo: 'Compartir pantalla en Android',
+                        texto: 'Los navegadores de Android no permiten capturar la pantalla. Puedes usar la cámara trasera para enfocar lo que quieras mostrar en la llamada.',
+                        acciones: [{ txt: 'Cancelar', valor: false }, { txt: 'Usar cámara trasera', valor: true }]
+                    }).then(ok => { if (ok) startRearCameraShare(); }).catch(() => { });
+                    return;
+                }
+                toast('Este navegador no permite compartir pantalla.');
+            }
+            async function openCallPip() {
+                const remote = document.getElementById('remoteVideo');
+                if (!call || !callHasRemoteVideo() || !remote) { toast('No hay vídeo del otro participante.'); return; }
+                if (!document.pictureInPictureEnabled || typeof remote.requestPictureInPicture !== 'function') {
+                    toast('Este navegador no permite la ventana flotante.');
+                    return;
+                }
+                try {
+                    if (document.pictureInPictureElement === remote) await document.exitPictureInPicture();
+                    else await remote.requestPictureInPicture();
+                } catch (error) {
+                    toast('No se pudo abrir la ventana flotante: ' + (error.message || error.name));
+                }
+                updateCallMoreState();
+            }
+            /* Al ir a segundo plano, sacar la vídeollamada en ventana flotante
+               (Picture-in-Picture) para seguir viendo al otro participante.
+               `autopictureinpicture` deja que Chrome lo haga solo en las
+               videollamadas compatibles; aquí además se intenta de forma
+               explícita y se cierra al volver a la app si la abrimos nosotros. */
+            let autoBgCallPip = false;
+            document.addEventListener('visibilitychange', async () => {
+                const remote = document.getElementById('remoteVideo');
+                if (document.hidden) {
+                    if (!call || !callHasRemoteVideo() || !remote) return;
+                    if (document.pictureInPictureElement) return;
+                    if (!document.pictureInPictureEnabled || typeof remote.requestPictureInPicture !== 'function') return;
+                    try {
+                        if (remote.paused) await remote.play().catch(() => { });
+                        await remote.requestPictureInPicture();
+                        autoBgCallPip = true;
+                    } catch { /* Algunos navegadores exigen un gesto previo. */ }
+                    return;
+                }
+                if (autoBgCallPip) {
+                    autoBgCallPip = false;
+                    if (document.pictureInPictureElement === remote) {
+                        try { await document.exitPictureInPicture(); } catch { }
+                    }
+                }
+                updateCallMoreState();
+            });
+
+            function bindCallDeviceSelectors() {
+                const remote = document.getElementById('remoteVideo');
+                if (remote && remote.dataset.pipEvents !== '1') {
+                    remote.dataset.pipEvents = '1';
+                    remote.addEventListener('enterpictureinpicture', updateCallMoreState);
+                    remote.addEventListener('leavepictureinpicture', updateCallMoreState);
+                }
+                if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+                    navigator.mediaDevices.addEventListener('devicechange', () => {
+                        if (document.getElementById('setCallMic')) refreshSettingsCallDevices();
+                    });
+                }
+                /* Cerrar la fila de opciones al tocar fuera o con Escape.
+                   Se hace en `click` y NO en `pointerdown`: al ocultarse, la
+                   fila deja de ocupar sitio y los botones se desplazan; si se
+                   cerrara al bajar el dedo, el botón se movería antes del
+                   `click` y el toque no activaría nada. Así primero actúa el
+                   botón (micrófono, cámara, colgar…) y luego se cierra. */
+                document.addEventListener('click', event => {
+                    const panel = document.getElementById('callMore');
+                    if (!panel || !panel.classList.contains('on')) return;
+                    if (panel.contains(event.target)) return;
+                    if (event.target.closest && event.target.closest('#btnCallMore')) return;
+                    toggleCallMore(false);
+                });
+                document.addEventListener('keydown', event => {
+                    if (event.key !== 'Escape') return;
+                    const panel = document.getElementById('callMore');
+                    if (panel && panel.classList.contains('on')) {
+                        toggleCallMore(false);
+                        event.stopPropagation();
+                    }
+                });
+            }
+            bindCallDeviceSelectors();
 
             let proxSensor = null, earpieceId = '', usingEarpiece = false, manualShade = false;
             function setShade(on) { document.getElementById('proxShade').style.display = on ? 'block' : 'none'; }
@@ -25227,6 +26481,15 @@
                     const hit = (devs || []).find(d => d.kind === 'audiooutput' && /earpiece|receiver|auricular|o[ií]do|receptor/i.test(d.label || ''));
                     earpieceId = hit ? hit.deviceId : '';
                 } catch { earpieceId = ''; }
+                /* Recuperar el altavoz elegido en llamadas anteriores. */
+                const saved = callSpeakerPref();
+                if (saved) {
+                    selectedSpeakerId = saved;
+                    await applySink(saved);
+                    usingEarpiece = !!(earpieceId && saved === earpieceId);
+                    const btn = document.getElementById('btnSpeaker');
+                    if (btn) btn.classList.toggle('off', usingEarpiece);
+                }
                 updateSpeakerBtn();
             }
             function updateSpeakerBtn() {
@@ -25295,8 +26558,17 @@
                     if (call.startedAt) fetch('/call/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: me.username, callId: call.id, peer: call.peer, state: 'ended', duration: Math.floor((Date.now() - call.startedAt) / 1000) }) }).catch(() => { });
                     call.pc && call.pc.close();
                     call.stream && call.stream.getTracks().forEach(t => t.stop());
+                    /* La cámara que quedó "aparcada" al compartir pantalla no
+                       está dentro de `stream`: sin este stop el LED de la
+                       cámara seguiría encendido tras colgar. */
+                    call.cameraTrack && call.cameraTrack.stop();
+                    call.screenTrack && call.screenTrack.stop();
                 }
                 call = null;
+                if (document.pictureInPictureElement) {
+                    try { document.exitPictureInPicture(); } catch { }
+                }
+                toggleCallMore(false);
                 timerStarted = false;
                 const sgb = document.getElementById('stageBg');
                 if (sgb) { sgb.style.backgroundImage = 'none'; sgb.style.display = 'block'; }
@@ -25307,7 +26579,28 @@
                 document.getElementById('callRing').classList.remove('on');
                 const rv = document.getElementById('remoteVideo'); rv.srcObject = null; rv.muted = false;
                 document.getElementById('remoteAudio').srcObject = null;
-                document.getElementById('localVideo').srcObject = null;
+                const lv = document.getElementById('localVideo');
+                lv.srcObject = null;
+                callPipDrag = null;
+                callZoomReset();
+                const stage = document.getElementById('callStage');
+                if (stage) {
+                    stage.classList.remove('swap');
+                    for (const c of ['tl', 'tr', 'bl', 'br']) stage.classList.toggle('pip-' + c, c === 'br');
+                }
+                for (const el of [lv, rv]) {
+                    el.classList.remove('dragging');
+                    el.style.left = el.style.top = el.style.right = el.style.bottom = '';
+                }
+                lv.classList.remove('callMain');
+                lv.classList.add('callPip');
+                rv.classList.remove('callPip');
+                rv.classList.add('callMain');
+                const pipInfo = document.getElementById('remotePipInfo');
+                if (pipInfo) {
+                    pipInfo.classList.remove('on', 'dragging');
+                    pipInfo.style.left = pipInfo.style.top = pipInfo.style.right = pipInfo.style.bottom = '';
+                }
                 loadCallLog();
             }
 
@@ -25632,6 +26925,9 @@
 
     <div id="proxShade" title="Pantalla oscurecida"></div>
 
+    <div id="callFloat" class="pip-br" role="button" aria-label="Volver a la llamada">
+        <video id="floatVideo" autoplay playsinline muted></video>
+    </div>
     <div id="callBanner" onclick="maximizeCall()">
         <div class="avatar sm" id="banAvatar">?</div>
         <div style="flex:1;min-width:0"><b id="banName">—</b>
