@@ -1829,7 +1829,9 @@ body {
 .quick-actions {
     flex: 0 0 100%;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* auto-fit: con una sola acción disponible (p. ej. sin ser admin) la
+       tarjeta ocupa todo el ancho en vez de quedarse en un tercio. */
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     gap: 9px;
     width: 100%;
     max-width: none;
@@ -2025,4 +2027,14 @@ body {
 .hero-avatar .avatar-art,
 .hero-avatar .collage {
     border-radius: 30%
+}
+
+/* Última capa: la imagen directa del avatar también hereda la forma y el
+   botón recorta cualquier desbordamiento con el mismo radio. */
+.hero-avatar {
+    overflow: hidden
+}
+
+.hero-avatar .avatar-art>img {
+    border-radius: inherit
 }

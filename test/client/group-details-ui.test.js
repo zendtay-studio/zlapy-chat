@@ -43,6 +43,6 @@ test('la portada es compacta y las acciones son tarjetas', () => {
     assert.match(HTML, /class="hero-identity"/);
     assert.match(HTML, /class="hero-meta-line"/);
     assert.match(CSS, /\.hero \{[\s\S]{0,260}display: flex;[\s\S]{0,120}flex-wrap: wrap/s);
-    assert.match(CSS, /\.quick-actions \{[\s\S]{0,260}grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s);
+    assert.match(CSS, /\.quick-actions \{[\s\S]{0,320}grid-template-columns: repeat\(auto-fit, minmax\(0, 1fr\)\)/s);
     assert.match(CSS, /#muteIcon\[hidden\][\s\S]{0,80}display: none/);
 });
