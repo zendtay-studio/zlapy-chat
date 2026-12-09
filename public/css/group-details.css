@@ -1741,3 +1741,280 @@ body {
 .pickerPerson .meta {
     order: 2
 }
+
+/* ---------- Diseño compacto (demo) ----------
+   Se añade al final para mandar sobre las variantes responsive anteriores:
+   la identidad va en una fila, las acciones son tarjetas y el silencio es un
+   interruptor con estado. */
+
+.hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 4px 6px;
+    text-align: left;
+    background: none
+}
+
+.hero::after {
+    display: none
+}
+
+.hero-avatar-wrap {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin: 0
+}
+
+.hero-avatar {
+    width: 76px;
+    height: 76px;
+    padding: 2px;
+    box-shadow: none
+}
+
+.hero-presence {
+    position: static;
+    transform: none;
+    padding: 2px 8px;
+    font-size: 10px
+}
+
+.hero-identity {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px
+}
+
+.hero h1 {
+    text-align: left;
+    font-size: 21px;
+    letter-spacing: -.3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.hero-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0
+}
+
+.hero-meta {
+    margin: 0;
+    font-size: 12.5px
+}
+
+.visibility-pill {
+    margin: 0;
+    padding: 2px 8px;
+    border-color: #ffffff18;
+    background: #ffffff10;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .2px;
+    text-transform: none
+}
+
+.quick-actions {
+    flex: 0 0 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+    width: 100%;
+    max-width: none;
+    margin: 8px 0 0;
+    justify-content: stretch
+}
+
+.quick {
+    width: auto;
+    min-height: 66px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 4px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel-2, var(--surface-hover));
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 550
+}
+
+.q-icon {
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 0;
+    background: transparent
+}
+
+.q-icon .icon {
+    width: 24px;
+    height: 24px
+}
+
+.quick[data-primary] {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--accent-ink)
+}
+
+.quick[data-primary] .q-icon {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: inherit
+}
+
+@media (hover: hover) {
+    .quick:hover .q-icon {
+        border-color: transparent;
+        transform: none
+    }
+
+    .quick:not([data-primary]):hover {
+        background: var(--surface-hover)
+    }
+
+    .quick[data-primary]:hover {
+        filter: brightness(1.12)
+    }
+
+    .quick[data-primary]:hover .q-icon {
+        background: transparent
+    }
+}
+
+/* Títulos de sección como etiquetas, igual que la demo. */
+.section-head h2 {
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--muted)
+}
+
+.invite-row {
+    display: flex;
+    align-items: center;
+    gap: 8px
+}
+
+.invite-link {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--page);
+    color: var(--muted);
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.invite-copy {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--page);
+    color: var(--text)
+}
+
+.invite-copy .icon {
+    width: 18px;
+    height: 18px
+}
+
+.mute-card {
+    padding: 11px 14px
+}
+
+.switch-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px
+}
+
+.switch-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px
+}
+
+.switch-copy b {
+    font-size: 14.5px;
+    font-weight: 600
+}
+
+.switch-copy span {
+    font-size: 12px;
+    color: var(--muted)
+}
+
+.mute-switch {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: #38464e;
+    transition: background .18s
+}
+
+.mute-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #dbe3e8;
+    transition: transform .18s, background .18s
+}
+
+.mute-switch.on {
+    background: var(--accent)
+}
+
+.mute-switch.on::after {
+    transform: translateX(20px);
+    background: var(--accent-ink)
+}
+
+/* `hidden` no oculta SVG: sin esto el icono del altavoz se dibuja encima. */
+#muteIcon[hidden],
+#muteLabel[hidden] {
+    display: none
+}
+
+@media (min-width: 900px) {
+    .hero {
+        padding: 18px 16px
+    }
+}

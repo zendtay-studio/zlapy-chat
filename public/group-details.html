@@ -147,9 +147,13 @@
                     </button>
                     <span class="hero-presence" id="heroPresence" hidden></span>
                 </div>
-                <span class="visibility-pill" id="visibilityPill"></span>
-                <h1 id="groupName">Grupo</h1>
-                <p class="hero-meta" id="heroMeta"></p>
+                <div class="hero-identity">
+                    <h1 id="groupName">Grupo</h1>
+                    <div class="hero-meta-line">
+                        <p class="hero-meta" id="heroMeta"></p>
+                        <span class="visibility-pill" id="visibilityPill"></span>
+                    </div>
+                </div>
 
                 <div class="quick-actions" aria-label="Acciones rápidas">
                     <button class="quick" id="editQuick" type="button" hidden data-primary>
@@ -163,10 +167,6 @@
                     <button class="quick" id="shareQuick" type="button">
                         <span class="q-icon"><svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg></span>
                         <span>Compartir</span>
-                    </button>
-                    <button class="quick" id="muteQuick" type="button" aria-pressed="false">
-                        <span class="q-icon"><svg class="icon" id="muteIcon" aria-hidden="true"><use href="#i-bell"></use></svg></span>
-                        <span id="muteLabel">Silenciar</span>
                     </button>
                 </div>
             </section>
@@ -268,6 +268,33 @@
                             <p class="info-note" id="infoNote" hidden>Solo los administradores pueden cambiar estos ajustes.</p>
                         </div>
                     </details>
+                </section>
+
+                <section class="card invite-card" id="inviteCard" hidden aria-labelledby="inviteTitle">
+                    <div class="section-head">
+                        <h2 id="inviteTitle">Enlace de invitación</h2>
+                    </div>
+                    <div class="invite-row">
+                        <span class="invite-link" id="inviteLink"></span>
+                        <button class="invite-copy" id="copyInviteMain" type="button"
+                            aria-label="Copiar enlace de invitación" title="Copiar enlace">
+                            <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg>
+                        </button>
+                    </div>
+                </section>
+
+                <section class="card mute-card" aria-label="Notificaciones del grupo">
+                    <div class="switch-row">
+                        <span class="switch-copy">
+                            <b>Silenciar notificaciones</b>
+                            <span id="muteHint">Los avisos de este grupo sonarán</span>
+                        </span>
+                        <button class="mute-switch" id="muteQuick" type="button" role="switch"
+                            aria-checked="false" aria-label="Silenciar grupo" title="Silenciar grupo">
+                            <svg class="icon" id="muteIcon" aria-hidden="true" hidden><use href="#i-bell"></use></svg>
+                            <span id="muteLabel" hidden>Silenciar</span>
+                        </button>
+                    </div>
                 </section>
 
                 <section class="card danger-card" aria-label="Acciones del grupo">

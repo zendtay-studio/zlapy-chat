@@ -30,6 +30,10 @@
         muteQuick: document.getElementById('muteQuick'),
         muteIcon: document.getElementById('muteIcon'),
         muteLabel: document.getElementById('muteLabel'),
+        muteHint: document.getElementById('muteHint'),
+        inviteCard: document.getElementById('inviteCard'),
+        inviteLink: document.getElementById('inviteLink'),
+        copyInviteMain: document.getElementById('copyInviteMain'),
         aboutCard: document.getElementById('aboutCard'),
         aboutText: document.getElementById('aboutText'),
         aboutToggle: document.getElementById('aboutToggle'),
@@ -458,12 +462,17 @@
         refs.addQuick.hidden = !canAdd();
         refs.editQuick.hidden = !canEdit();
         refs.muteQuick.classList.toggle('on', state.muted);
-        refs.muteQuick.setAttribute('aria-pressed', String(state.muted));
+        refs.muteQuick.setAttribute('aria-checked', String(state.muted));
         refs.muteQuick.setAttribute('aria-label', state.muted ? 'Reactivar avisos del grupo' : 'Silenciar grupo');
         refs.muteQuick.title = state.muted ? 'Reactivar avisos del grupo' : 'Silenciar grupo';
         refs.muteLabel.textContent = state.muted ? 'Silenciado' : 'Silenciar';
+        refs.muteHint.textContent = state.muted ? 'Los avisos de este grupo no sonarán' : 'Los avisos de este grupo sonarán';
         const use = refs.muteIcon.querySelector('use');
         if (use) use.setAttribute('href', state.muted ? '#i-bell-off' : '#i-bell');
+
+        const invite = groupInviteLink();
+        refs.inviteCard.hidden = !invite;
+        if (invite) refs.inviteLink.textContent = invite.replace(/^https?:\/\//, '');
 
         refs.deleteBtn.hidden = !isAdmin();
     }
@@ -968,15 +977,20 @@
             : 'No se pudo compartir la invitación.', shared ? 'check' : 'alert');
     }
 
+    /* El enlace lleva el ID personalizado cuando el grupo la tiene (más
+       corta y memorable); el servidor resuelve igual por id interna. */
+    function groupInviteLink() {
+        if (!state.group || !state.group.inviteCode) return '';
+        const groupRef = state.group.customId || state.group.id;
+        return `${location.origin}/?join=${encodeURIComponent(groupRef)}&code=${encodeURIComponent(state.group.inviteCode)}`;
+    }
+
     async function copyInviteLink() {
-        if (!state.group || !state.group.inviteCode) {
+        const link = groupInviteLink();
+        if (!link) {
             showToast('No tienes una invitación disponible para compartir.', 'alert');
             return;
         }
-        /* El enlace lleva el ID personalizado cuando el grupo la tiene (más
-           corta y memorable); el servidor resuelve igual por id interna. */
-        const groupRef = state.group.customId || state.group.id;
-        const link = `${location.origin}/?join=${encodeURIComponent(groupRef)}&code=${encodeURIComponent(state.group.inviteCode)}`;
         try {
             if (navigator.clipboard && window.isSecureContext) {
                 await navigator.clipboard.writeText(link);
@@ -1248,6 +1262,7 @@
             updatePickerHint(state.picker);
         });
         refs.copyInviteBtn.addEventListener('click', copyInviteLink);
+        refs.copyInviteMain.addEventListener('click', copyInviteLink);
 
         refs.sheetOverlay.addEventListener('click', event => {
             if (event.target === refs.sheetOverlay) closeSheet();
