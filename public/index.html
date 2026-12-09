@@ -11612,6 +11612,46 @@
             font-weight: 600
         }
 
+        /* Filtros del inicio: el mismo lenguaje de píldoras que la demo. */
+        .contactFilters {
+            display: flex;
+            gap: 6px;
+            padding: 2px 12px 9px;
+            overflow-x: auto;
+            scrollbar-width: none
+        }
+
+        .contactFilters::-webkit-scrollbar {
+            display: none
+        }
+
+        .contactFilter {
+            min-height: 32px;
+            flex: none;
+            padding: 0 12px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 550;
+            white-space: nowrap;
+            transition: background .15s, color .15s, border-color .15s
+        }
+
+        .contactFilter[aria-pressed="true"] {
+            border-color: transparent;
+            background: var(--accent);
+            color: var(--accent-ink)
+        }
+
+        .contactFilterEmpty {
+            padding: 26px 18px;
+            color: var(--muted);
+            font-size: 12.5px;
+            text-align: center
+        }
+
         /* Foco visible para TODO lo interactivo; :where() no pisa estilos concretos. */
         :where(button, a, input, select, textarea, [tabindex]):focus-visible {
             outline: 2px solid var(--accent-readable);
@@ -11661,6 +11701,12 @@
             </svg>
             <input id="searchBox" type="text" placeholder="Buscar o iniciar chat" autocomplete="off" oninput="buscarContactos()"
                 style="flex:1">
+        </div>
+        <div class="contactFilters" role="group" aria-label="Filtrar chats">
+            <button class="contactFilter" type="button" data-contact-filter="all" aria-pressed="true">Todos</button>
+            <button class="contactFilter" type="button" data-contact-filter="unread" aria-pressed="false">No leídos</button>
+            <button class="contactFilter" type="button" data-contact-filter="groups" aria-pressed="false">Grupos</button>
+            <button class="contactFilter" type="button" data-contact-filter="archived" aria-pressed="false">Archivados</button>
         </div>
         <div id="storiesRow"></div>
         <div id="contactListArea">
@@ -12372,7 +12418,7 @@
                cargadas; el servidor manda de a CONTACTS_PAGE. contactsPaginaLen
                es el tamaño de la página 1 (la que llega por WebSocket). */
             const CONTACTS_PAGE = 40;
-            let contactsOffset = CONTACTS_PAGE, contactsMore = false, contactsTotal = 0, contactsCargando = false, contactsPaginaLen = 0, contactsQuery = '', contactsCargaToken = 0;
+            let contactsOffset = CONTACTS_PAGE, contactsMore = false, contactsTotal = 0, contactsCargando = false, contactsPaginaLen = 0, contactsQuery = '', contactsCargaToken = 0, contactsFilter = 'all';
             /* Nombres de contactos conocidos, independientes de la búsqueda y
                de las páginas cargadas: la fila de historias no debe cambiar
                de orden solo porque el buscador filtre la lista. */
@@ -16706,6 +16752,25 @@
                     void cargarContactosPagina(false, q);
                 }, 180);
             }
+            /* Un solo criterio para las tres listas (DM, grupos y guardados):
+               el filtro activo manda sobre qué filas se pintan. */
+            function chatMatchesFilter(kind, unreadCount, archived) {
+                if (contactsFilter === 'archived') return !!archived;
+                if (archived) return false;
+                if (contactsFilter === 'groups') return kind === 'group';
+                if (contactsFilter === 'unread') return unreadCount > 0;
+                return true;
+            }
+            document.querySelectorAll('[data-contact-filter]').forEach(button => {
+                button.addEventListener('click', () => {
+                    contactsFilter = button.dataset.contactFilter;
+                    document.querySelectorAll('[data-contact-filter]').forEach(other =>
+                        other.setAttribute('aria-pressed', String(other === button)));
+                    const box = document.getElementById('contacts');
+                    if (box) box.scrollTop = 0;
+                    void renderContacts();
+                });
+            });
             async function renderContacts() {
                 const renderVersion = ++contactRenderVersion;
                 const q = document.getElementById('searchBox').value.toLowerCase();
@@ -16745,8 +16810,8 @@
                        sola fuente de verdad para el orden y el estado. */
                     const serverPref = chatSummary[c.username] || {};
                     const pinnedAt = serverPref.pinnedAt || pref.pinnedAt;
-                    if (serverPref.archived || pref.archived) return null;   // los archivados van aparte
                     const unreadCount = contactUnreadCount(key);
+                    if (!chatMatchesFilter('dm', unreadCount, serverPref.archived || pref.archived)) return null;
                     const stamp = lastMessage ? `<span class="contactStamp">${chatTime(lastMessage.status === 'read' && lastMessage.readAt ? lastMessage.readAt : lastMessage.ts)}${lastMessage.from === me.username ? TICK({ ...lastMessage, mine: true }) : ''}</span>` : '<span class="contactStamp"></span>';
                     const stateIcons = `${pref.muted ? '<span title="Silenciado" aria-label="Chat silenciado"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h12"/><path d="M10 21h4"/><path d="m3 3 18 18"/></svg></span>' : ''}${pinnedAt > 0 ? '<span title="Fijado" aria-label="Chat fijado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9V4l1-1V2H7v1l1 1v5l-2 2v2h5v8l1 2 1-2v-8h5v-2l-2-2Z"/></svg></span>' : ''}`;
                     return {
@@ -16769,8 +16834,8 @@
                     /* Grupo: fijado/archivado también del servidor. */
                     const serverPref = groupSummary[g.id] || {};
                     const pinnedAt = serverPref.pinnedAt || pref.pinnedAt;
-                    if (serverPref.archived || pref.archived) return null;   // los archivados van aparte
                     const unreadCount = contactUnreadCount(key);
+                    if (!chatMatchesFilter('group', unreadCount, serverPref.archived || pref.archived)) return null;
                     const stamp = lastMessage ? `<span class="contactStamp">${chatTime(lastMessage.ts)}</span>` : '';
                     const stateIcons = `${pref.muted ? '<span title="Silenciado" aria-label="Grupo silenciado"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h12"/><path d="M10 21h4"/><path d="m3 3 18 18"/></svg></span>' : ''}${pinnedAt > 0 ? '<span title="Fijado" aria-label="Grupo fijado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9V4l1-1V2H7v1l1 1v5l-2 2v2h5v8l1 2 1-2v-8h5v-2l-2-2Z"/></svg></span>' : ''}`;
                     return {
@@ -16790,7 +16855,8 @@
                 const savedLastMessage = lastConversationMessage(me.username);
                 const savedPreview = lastPreview(me.username);
                 const savedMatches = !q || ('mensajes guardados ' + savedPreview).toLowerCase().includes(q);
-                const savedRows = savedMatches && !savedPref.archived && !savedSummary.archived ? [{
+                const savedUnread = contactUnreadCount(savedKey);
+                const savedRows = savedMatches && chatMatchesFilter('dm', savedUnread, savedPref.archived || savedSummary.archived) ? [{
                     ts: tsOf(me.username),
                     pinnedAt: savedPinnedAt,
                     html: `<div class="contact contact-list-row${activeKind === 'dm' && active === me.username ? ' active' : ''}${savedPinnedAt > 0 ? ' pinned' : ''}${savedPref.muted ? ' muted' : ''}" data-chat-peer="saved">
@@ -16808,7 +16874,7 @@
                         (b.pinnedAt || 0) - (a.pinnedAt || 0) || b.ts - a.ts)
                     .map(row => row.html).join('');
                 const archivedCount = archivedChatKeys().length;
-                const archivedRow = archivedCount ? `<div class="contact archivedEntry" onclick="openArchivedChats()">
+                const archivedRow = archivedCount && contactsFilter === 'all' ? `<div class="contact archivedEntry" onclick="openArchivedChats()">
   <div class="avatar" style="background:#2a3942"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11h14V8"/><path d="M10 12h4"/></svg></div>
   <div class="meta"><div class="name">Chats archivados</div><div class="sub">${archivedCount} chat${archivedCount === 1 ? '' : 's'}</div></div>
 </div>` : '';
@@ -16816,7 +16882,7 @@
                 const requestIncoming = pendingContactCount + pendingGroupIncomingCount;
                 const requestSent = pendingContactSentCount + pendingGroupSentCount;
                 const requestTotal = requestIncoming + requestSent;
-                const contactActions = q === '' ? `
+                const contactActions = q === '' && contactsFilter === 'all' ? `
   ${requestTotal > 0 ? `
   <div class="contact" onclick="openContactRequests()">
     <div class="avatar" style="background:#ea4335">
@@ -16831,7 +16897,11 @@
 
                 const initialRender = box.dataset.hasRendered !== 'true';
                 box.classList.toggle('initialContactRender', initialRender);
-                box.innerHTML = (q === '' ? archivedRow : '') + contactActions + renderCallRows() + mixedRows;
+                const filterEmpty = contactsFilter !== 'all' && !mixedRows
+                    ? `<div class="contactFilterEmpty">No hay chats en «${contactsFilter === 'unread' ? 'No leídos' : contactsFilter === 'groups' ? 'Grupos' : 'Archivados'}».</div>`
+                    : '';
+                box.innerHTML = (q === '' ? archivedRow : '') + contactActions +
+                    (contactsFilter === 'all' ? renderCallRows() : '') + mixedRows + filterEmpty;
                 if (initialRender) {
                     box.dataset.hasRendered = 'true';
                     setTimeout(() => box.classList.remove('initialContactRender'), 260);
