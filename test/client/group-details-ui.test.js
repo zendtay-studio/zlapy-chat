@@ -30,6 +30,15 @@ test('el enlace de invitación se construye una sola vez y se puede copiar', () 
     assert.match(JS, /inviteLink\.textContent = invite\.replace/);
 });
 
+test('el aviso de lista vacía no se muestra cuando hay integrantes', () => {
+    assert.match(JS, /refs\.memberEmpty\.hidden = state\.membersMore \|\| filtered\.length > 0/);
+    assert.doesNotMatch(JS, /refs\.memberEmpty\.hidden = !\(/);
+});
+
+test('Añadir respeta la política del grupo, no solo el rol', () => {
+    assert.match(JS, /function canAdd\(\)\s*\{\s*return Boolean\(state\.group && \(state\.group\.addPolicy === 'all' \|\| isAdmin\(\)\)\)/);
+});
+
 test('la portada es compacta y las acciones son tarjetas', () => {
     assert.match(HTML, /class="hero-identity"/);
     assert.match(HTML, /class="hero-meta-line"/);

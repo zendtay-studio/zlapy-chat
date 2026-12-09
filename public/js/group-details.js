@@ -615,7 +615,10 @@
         refs.memberCount.textContent = String(total);
         refs.memberCount.classList.toggle('is-empty', members.length === 0);
         refs.memberList.innerHTML = visible.map(memberRow).join('');
-        refs.memberEmpty.hidden = !(state.membersMore || filtered.length > 0);
+        /* Solo se avisa de lista vacía cuando no hay resultados NI más
+           páginas por cargar. Antes la condición estaba invertida y el aviso
+           salía con la lista llena. */
+        refs.memberEmpty.hidden = state.membersMore || filtered.length > 0;
         refs.clearSearch.hidden = !state.query;
         if (document.activeElement !== refs.memberSearch) refs.memberSearch.value = state.query;
         refs.viewAllBtn.hidden = Boolean(query) || total <= LIST_LIMIT;
