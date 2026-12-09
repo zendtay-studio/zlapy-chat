@@ -1876,6 +1876,8 @@
             font-size: 16px
         }
 
+        /* Personas en círculo y grupos en cuadrado redondeado: la forma
+           distingue el tipo de chat de un vistazo, como en la demo. */
         .avatar.groupGrid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -1883,7 +1885,13 @@
             background: #111b21;
             padding: 0;
             overflow: hidden;
-            position: static
+            position: static;
+            border-radius: 30%
+        }
+
+        .avatar.groupGrid .collage,
+        .avatar.groupGrid>img {
+            border-radius: inherit
         }
 
         /* Con una sola imagen (la foto o el avatar del grupo) ocupa todo. */
