@@ -7745,6 +7745,10 @@
             display: none
         }
 
+        #camPrev.espejo {
+            transform: scaleX(-1)
+        }
+
         .callBtn {
             color: #e9edef
         }
@@ -7885,14 +7889,55 @@
             color: var(--muted, #97a5ae)
         }
 
-                .callDeviceRows select {
+        .callDeviceRows .callDeviceSelect {
             width: 100%;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
             padding: 8px 10px;
             border-radius: 8px;
             border: 1px solid var(--line, #222d34);
             background: var(--surface, #111b21);
             color: var(--text, #e9edef);
-            font: inherit
+            font: inherit;
+            text-align: left;
+            cursor: pointer
+        }
+
+        .callDeviceRows .callDeviceSelect[aria-expanded="true"] {
+            border-color: var(--accent);
+            background: var(--surface-raised)
+        }
+
+        .callDeviceRows .callDeviceSelect:disabled {
+            opacity: .5;
+            cursor: default
+        }
+
+        .callDeviceSelectValue {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .callDeviceSelect svg {
+            width: 18px;
+            height: 18px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: transform .15s
+        }
+
+        .callDeviceSelect[aria-expanded="true"] svg {
+            transform: rotate(180deg)
         }
 
         .callDeviceRows {
@@ -23896,9 +23941,9 @@
        <div class="switchRow"><div class="meta"><b>Modo espejo de mi cámara</b><span>En las videollamadas, mi vista previa se muestra como en un espejo (desactivado, se ve el bruto de la cámara)</span></div><button class="tgl${callMirrorOn() ? ' on' : ''}" id="swCamEspejo" type="button" aria-pressed="${callMirrorOn()}" aria-label="Modo espejo de mi cámara"></button></div>
        <div class="setHead accountSectionHead"><b>Dispositivos de llamada</b><span>Micrófono, cámara y altavoz que se usarán en las llamadas. Si los cambias durante una llamada, se aplica al momento.</span></div>
        <div class="callDeviceRows">
-           <label>Micrófono<select id="setCallMic"></select></label>
-           <label>Cámara<select id="setCallCam"></select></label>
-           <label id="setCallSpkRow">Altavoz<select id="setCallSpk"></select></label>
+           <label>Micrófono<button class="callDeviceSelect" id="setCallMic" type="button" aria-haspopup="menu" aria-expanded="false"><span class="callDeviceSelectValue"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></label>
+           <label>Cámara<button class="callDeviceSelect" id="setCallCam" type="button" aria-haspopup="menu" aria-expanded="false"><span class="callDeviceSelectValue"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></label>
+           <label id="setCallSpkRow">Altavoz<button class="callDeviceSelect" id="setCallSpk" type="button" aria-haspopup="menu" aria-expanded="false"><span class="callDeviceSelectValue"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></label>
        </div>
        <div class="testCard"><b style="color:#e9edef">Micrófono</b><div class="meter"><div id="micMeter"></div></div><button class="mBtn sec" id="tMic">Probar micrófono</button></div>
        <div class="testCard"><b style="color:#e9edef">Cámara</b><video id="camPrev" autoplay playsinline muted></video><button class="mBtn sec" id="tCam">Probar cámara</button></div>
@@ -23910,6 +23955,7 @@
                     document.getElementById('swCamEspejo').onclick = e => {
                         setUserSetting('espejo_llamada', e.target.classList.contains('on') ? '0' : '1');
                         aplicarEspejoLlamada();
+                        applyMediaTestMirror();
                         paintSettings();
                     };
                     return;
@@ -24584,7 +24630,7 @@
                     if (ctx.state !== 'closed') ctx.close().catch(error => console.warn('[media-test] No se pudo cerrar AudioContext:', error));
                 }
                 const v = document.getElementById('camPrev');
-                if (v) { v.srcObject = null; v.style.display = 'none'; }
+                if (v) { v.srcObject = null; v.style.display = 'none'; v.classList.remove('espejo'); }
                 const micButton = document.getElementById('tMic');
                 if (micButton) {
                     micButton.textContent = 'Probar micrófono';
@@ -24600,6 +24646,15 @@
                 const bar = document.getElementById('micMeter');
                 if (bar) bar.style.width = '0';
             }
+            function applyMediaTestMirror() {
+                const preview = document.getElementById('camPrev');
+                if (!preview) return;
+                const track = mediaTestStream && mediaTestStream.getVideoTracks().find(item => item.readyState !== 'ended');
+                const settings = track && track.getSettings ? track.getSettings() : {};
+                /* Igual que en la llamada: la frontal respeta el interruptor;
+                   la trasera nunca se invierte para no leer texto al revés. */
+                preview.classList.toggle('espejo', callMirrorOn() && settings.facingMode !== 'environment');
+            }
             async function testMic() {
                 const button = document.getElementById('tMic');
                 if (button && button.dataset.testing === 'true') { stopMediaTests(); return; }
@@ -24611,7 +24666,7 @@
                     button.textContent = 'Dejar de probar micrófono';
                 }
                 try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const stream = await getCallMedia(true, false, { audioDeviceId: callDevicePrefs().audioDeviceId });
                     if (run !== mediaTestRun) { stream.getTracks().forEach(track => track.stop()); return; }
                     mediaTestStream = stream;
                     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -24647,12 +24702,13 @@
                     button.textContent = 'Dejar de probar cámara';
                 }
                 try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    const stream = await getCallMedia(false, true, { videoDeviceId: callDevicePrefs().videoDeviceId });
                     if (run !== mediaTestRun) { stream.getTracks().forEach(track => track.stop()); return; }
                     mediaTestStream = stream;
                     const v = document.getElementById('camPrev');
                     v.srcObject = stream;
                     v.style.display = 'block';
+                    applyMediaTestMirror();
                 } catch (error) {
                     if (run !== mediaTestRun) return;
                     stopMediaTests();
@@ -26297,22 +26353,53 @@
                 const track = c.stream.getTracks().find(item => item.kind === kind && item.readyState !== 'ended');
                 return (track && track.getSettings && track.getSettings().deviceId) || '';
             }
-            function fillDeviceSelect(select, devices, selectedId, defaultLabel) {
-                if (!select) return;
-                const desired = selectedId || select.value;
-                select.innerHTML = '';
-                const def = document.createElement('option');
-                def.value = '';
-                def.textContent = defaultLabel;
-                select.appendChild(def);
-                devices.forEach((device, index) => {
-                    const opt = document.createElement('option');
-                    opt.value = device.deviceId;
-                    opt.textContent = device.label ||
-                        defaultLabel.replace(/ predeterminad[oa]$/, '') + ' ' + (index + 1);
-                    select.appendChild(opt);
+            function fillCallDeviceButton(button, devices, selectedId, defaultLabel) {
+                if (!button) return;
+                const desired = selectedId || button.dataset.value || '';
+                const options = [{ deviceId: '', label: defaultLabel }, ...devices.map((device, index) => ({
+                    deviceId: device.deviceId,
+                    label: device.label || defaultLabel.replace(/ predeterminad[oa]$/, '') + ' ' + (index + 1)
+                }))];
+                const value = devices.some(device => device.deviceId === desired) ? desired : '';
+                const selected = options.find(option => option.deviceId === value) || options[0];
+                button.dataset.value = value;
+                button._deviceOptions = options;
+                button.querySelector('.callDeviceSelectValue').textContent = selected.label;
+                button.title = selected.label;
+            }
+            let callDeviceMenuAnchor = null;
+            function openCallDeviceMenu(button, onSelect) {
+                if (!button || button.disabled || !window.ZlapyPopMenu) return;
+                if (callDeviceMenuAnchor === button && ZlapyPopMenu.isOpen()) { ZlapyPopMenu.close(); return; }
+                const options = button._deviceOptions || [];
+                if (!options.length) return;
+                const current = button.dataset.value || '';
+                ZlapyPopMenu.open({
+                    anchor: button,
+                    align: 'right',
+                    compact: true,
+                    items: options.map((option, index) => ({
+                        id: String(index),
+                        label: option.label,
+                        selected: option.deviceId === current
+                    })),
+                    onOpen() {
+                        callDeviceMenuAnchor = button;
+                        button.setAttribute('aria-expanded', 'true');
+                    },
+                    onClose() {
+                        button.setAttribute('aria-expanded', 'false');
+                        if (callDeviceMenuAnchor === button) callDeviceMenuAnchor = null;
+                    },
+                    onSelect(id) {
+                        const option = options[Number(id)];
+                        if (!option) return;
+                        button.dataset.value = option.deviceId;
+                        button.querySelector('.callDeviceSelectValue').textContent = option.label;
+                        button.title = option.label;
+                        void onSelect(option.deviceId);
+                    }
                 });
-                select.value = devices.some(device => device.deviceId === desired) ? desired : '';
             }
             /* Los dispositivos se eligen en Ajustes › Video y voz, no dentro
                de la llamada. Si ya hay una llamada activa, el cambio se aplica
@@ -26331,33 +26418,31 @@
                 try { devices = await navigator.mediaDevices.enumerateDevices(); } catch { devices = []; }
                 const micId = callCurrentDeviceId('audio') || callDevicePrefs().audioDeviceId;
                 const camId = callCurrentDeviceId('video') || callDevicePrefs().videoDeviceId;
-                fillDeviceSelect(micSelect, devices.filter(d => d.kind === 'audioinput'), micId, 'Micrófono predeterminado');
-                fillDeviceSelect(camSelect, devices.filter(d => d.kind === 'videoinput'), camId, 'Cámara predeterminada');
+                fillCallDeviceButton(micSelect, devices.filter(d => d.kind === 'audioinput'), micId, 'Micrófono predeterminado');
+                fillCallDeviceButton(camSelect, devices.filter(d => d.kind === 'videoinput'), camId, 'Cámara predeterminada');
                 const outputs = devices.filter(d => d.kind === 'audiooutput');
                 const supportsSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
                 if (spkRow) spkRow.style.display = supportsSink && outputs.length ? '' : 'none';
-                fillDeviceSelect(spkSelect, outputs, callSpeakerPref(), 'Altavoz predeterminado');
+                fillCallDeviceButton(spkSelect, outputs, callSpeakerPref(), 'Altavoz predeterminado');
                 if (micSelect.dataset.bound === '1') return;
                 micSelect.dataset.bound = camSelect.dataset.bound = spkSelect.dataset.bound = '1';
-                micSelect.addEventListener('change', async () => {
-                    const value = micSelect.value;
+                micSelect.addEventListener('click', () => openCallDeviceMenu(micSelect, async value => {
                     if (call && call.stream && call.stream.getAudioTracks().some(t => t.readyState !== 'ended')) {
                         await replaceCallAudioTrack(value);
                     } else {
                         setUserSetting('call_mic_device', value);
                         toast(value ? 'Micrófono guardado para las llamadas.' : 'Se usará el micrófono predeterminado.');
                     }
-                });
-                camSelect.addEventListener('change', async () => {
-                    const value = camSelect.value;
+                }));
+                camSelect.addEventListener('click', () => openCallDeviceMenu(camSelect, async value => {
                     if (call && call.stream && call.stream.getVideoTracks().some(t => t.readyState !== 'ended')) {
                         await switchCallVideoDevice(value);
                     } else {
                         setUserSetting('call_cam_device', value);
                         toast(value ? 'Cámara guardada para las llamadas.' : 'Se usará la cámara predeterminada.');
                     }
-                });
-                spkSelect.addEventListener('change', () => selectCallSpeaker(spkSelect.value));
+                }));
+                spkSelect.addEventListener('click', () => openCallDeviceMenu(spkSelect, value => selectCallSpeaker(value)));
             }
             async function replaceCallAudioTrack(deviceId) {
                 const c = call;
