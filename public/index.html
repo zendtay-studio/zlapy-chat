@@ -22282,6 +22282,7 @@
                 if (id === 'settingsSheet') { stopMediaTests(); restoreProfileSheetHome(); }
                 const el = document.getElementById(id);
                 el.classList.remove('on');
+                if (id === 'settingsSheet' && window.ZlapyPopMenu) ZlapyPopMenu.close();
                 el.style.zIndex = '';
                 const layer = id === 'profileSheet' ? 'sheet-profile' : id === 'contactSheet' ? 'sheet-contact' : id === 'requestsSheet' ? 'sheet-requests' : id === 'groupDiscoverSheet' ? 'sheet-group-discover' : id === 'archivedSheet' ? 'sheet-archived' : id === 'storiesMgrSheet' ? 'sheet-stories' : 'sheet-settings';
                 if ((id === 'contactSheet' || id === 'profileSheet' || id === 'settingsSheet') && document.getElementById('storyView').style.display === 'flex')
@@ -23953,10 +23954,15 @@
                     document.getElementById('tSpk').onclick = () => { try { beep(); } catch { } toast('¿Lo escuchaste?'); };
                     void refreshSettingsCallDevices();
                     document.getElementById('swCamEspejo').onclick = e => {
-                        setUserSetting('espejo_llamada', e.target.classList.contains('on') ? '0' : '1');
+                        const button = e.currentTarget;
+                        const enabled = !button.classList.contains('on');
+                        setUserSetting('espejo_llamada', enabled ? '1' : '0');
+                        button.classList.toggle('on', enabled);
+                        button.setAttribute('aria-pressed', String(enabled));
+                        /* Actualizar en sitio: antes se repintaba la sección y
+                           la captura quedaba activa pero sin vista previa. */
                         aplicarEspejoLlamada();
                         applyMediaTestMirror();
-                        paintSettings();
                     };
                     return;
                 }
@@ -26383,13 +26389,36 @@
                         label: option.label,
                         selected: option.deviceId === current
                     })),
-                    onOpen() {
+                    onOpen(menu) {
                         callDeviceMenuAnchor = button;
                         button.setAttribute('aria-expanded', 'true');
+                        menu.onkeydown = event => {
+                            const items = [...menu.querySelectorAll('[data-menu-id]')];
+                            if (!items.length) return;
+                            const currentIndex = items.indexOf(document.activeElement);
+                            let next = -1;
+                            if (event.key === 'ArrowDown') next = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+                            else if (event.key === 'ArrowUp') next = currentIndex < 0 ? items.length - 1 : (currentIndex - 1 + items.length) % items.length;
+                            else if (event.key === 'Home') next = 0;
+                            else if (event.key === 'End') next = items.length - 1;
+                            if (next >= 0) {
+                                event.preventDefault();
+                                items[next].focus({ preventScroll: true });
+                            } else if (event.key === 'Tab') {
+                                /* Devuelve el foco al disparador en onClose;
+                                   el Tab continúa después de él como en un select. */
+                                ZlapyPopMenu.close();
+                            }
+                        };
+                        const selected = menu.querySelector('.selected') || menu.querySelector('[data-menu-id]');
+                        if (selected) selected.focus({ preventScroll: true });
                     },
                     onClose() {
                         button.setAttribute('aria-expanded', 'false');
                         if (callDeviceMenuAnchor === button) callDeviceMenuAnchor = null;
+                        const menu = document.getElementById('zlapyPopMenu');
+                        if (menu) menu.onkeydown = null;
+                        if (button.isConnected && button.getClientRects().length) button.focus({ preventScroll: true });
                     },
                     onSelect(id) {
                         const option = options[Number(id)];
@@ -26775,6 +26804,16 @@
                 }
                 toast('Este navegador no permite compartir pantalla.');
             }
+            /* Salir de PiP puede dejar el video pausado con el último fotograma
+               («imagen congelada»). Se vuelve a mostrar en el escenario y se
+               reanuda explícitamente, solo si sigue habiendo medio remoto. */
+            function resumeRemoteCallPlayback(remote) {
+                const rv = remote || document.getElementById('remoteVideo');
+                if (!rv || !call) return;
+                setRemoteVideoEnabled(call.remoteVideoEnabled !== false);
+                layoutCallVideos();
+                rv.play().catch(error => callDebug('No se pudo reanudar el video remoto', { name: error.name, message: error.message }));
+            }
             async function openCallPip() {
                 const remote = document.getElementById('remoteVideo');
                 if (!call || !callHasRemoteVideo() || !remote) { toast('No hay vídeo del otro participante.'); return; }
@@ -26783,8 +26822,10 @@
                     return;
                 }
                 try {
-                    if (document.pictureInPictureElement === remote) await document.exitPictureInPicture();
-                    else await remote.requestPictureInPicture();
+                    if (document.pictureInPictureElement === remote) {
+                        await document.exitPictureInPicture();
+                        resumeRemoteCallPlayback(remote);
+                    } else await remote.requestPictureInPicture();
                 } catch (error) {
                     toast('No se pudo abrir la ventana flotante: ' + (error.message || error.name));
                 }
@@ -26812,7 +26853,10 @@
                 if (autoBgCallPip) {
                     autoBgCallPip = false;
                     if (document.pictureInPictureElement === remote) {
-                        try { await document.exitPictureInPicture(); } catch { }
+                        try {
+                            await document.exitPictureInPicture();
+                            resumeRemoteCallPlayback(remote);
+                        } catch { }
                     }
                 }
                 updateCallMoreState();
@@ -26864,13 +26908,29 @@
                 const remote = document.getElementById('remoteVideo');
                 if (remote && remote.dataset.pipEvents !== '1') {
                     remote.dataset.pipEvents = '1';
-                    remote.addEventListener('enterpictureinpicture', updateCallMoreState);
-                    remote.addEventListener('leavepictureinpicture', updateCallMoreState);
+                    remote.addEventListener('enterpictureinpicture', () => {
+                        updateCallMoreState();
+                        if (call) call.wasInCallPip = true;
+                    });
+                    remote.addEventListener('leavepictureinpicture', () => {
+                        updateCallMoreState();
+                        call && (call.wasInCallPip = false);
+                        /* Cubre también el cierre de PiP desde la barra del
+                           sistema, no solo el botón de la app. */
+                        resumeRemoteCallPlayback(remote);
+                    });
                 }
                 if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
                     navigator.mediaDevices.addEventListener('devicechange', () => {
                         if (document.getElementById('setCallMic')) refreshSettingsCallDevices();
                     });
+                }
+                const settingsMain = document.getElementById('settingsMain');
+                if (settingsMain && settingsMain.dataset.callDeviceMenuScroll !== '1') {
+                    settingsMain.dataset.callDeviceMenuScroll = '1';
+                    settingsMain.addEventListener('scroll', () => {
+                        if (callDeviceMenuAnchor && window.ZlapyPopMenu) ZlapyPopMenu.close();
+                    }, { passive: true });
                 }
                 /* Cerrar la fila de opciones al tocar fuera o con Escape.
                    Se hace en `click` y NO en `pointerdown`: al ocultarse, la

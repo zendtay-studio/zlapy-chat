@@ -36,7 +36,10 @@ test('el espejo de la prueba respeta el ajuste pero nunca invierte la trasera', 
     assert.match(INDEX, /#camPrev\.espejo\s*\{/);
 });
 
-test('cambiar el ajuste de espejo actualiza también la prueba activa', () => {
+test('cambiar el ajuste de espejo actualiza la prueba sin destruir su vista previa', () => {
     const toggle = section("document.getElementById('swCamEspejo').onclick", 'return;');
     assert.match(toggle, /applyMediaTestMirror\(\)/);
+    assert.match(toggle, /classList\.toggle\('on'/);
+    assert.match(toggle, /aria-pressed/);
+    assert.doesNotMatch(toggle, /paintSettings\(\)/);
 });

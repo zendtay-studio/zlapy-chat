@@ -42,6 +42,25 @@ test('las tres acciones de dispositivo se conservan al elegir en el menú', () =
     assert.doesNotMatch(refresh, /addEventListener\('change'/);
 });
 
+test('el menú funciona con flechas, Inicio, Fin y Tab y recupera el foco', () => {
+    const open = section('function openCallDeviceMenu(', 'async function refreshSettingsCallDevices()');
+    assert.match(open, /onOpen\(menu\)/);
+    assert.match(open, /querySelector\('\.selected'\)/);
+    assert.match(open, /ArrowDown/);
+    assert.match(open, /ArrowUp/);
+    assert.match(open, /Home/);
+    assert.match(open, /End/);
+    assert.match(open, /Tab/);
+    assert.match(open, /button\.focus\(/);
+});
+
+test('el menú se cierra con Ajustes y al desplazar su contenido', () => {
+    const close = section('function closeSheet(id, fromPop)', 'let psAvatarData');
+    assert.match(close, /ZlapyPopMenu\.close\(\)/);
+    const bindings = section('function bindCallDeviceSelectors()', 'let proxSensor');
+    assert.match(bindings, /settingsMain\.addEventListener\('scroll'/);
+});
+
 test('el botón tiene estilo propio, flecha y texto truncado', () => {
     assert.match(INDEX, /\.callDeviceRows \.callDeviceSelect\s*\{/);
     assert.match(INDEX, /\.callDeviceSelectValue\s*\{/);
