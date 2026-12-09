@@ -11734,6 +11734,44 @@
             text-align: center
         }
 
+        /* Secciones internas: tarjetas del mismo material que la demo. */
+        #settingsMain .settingsSectionContent {
+            gap: 10px;
+            padding: 14px 16px calc(22px + env(safe-area-inset-bottom))
+        }
+
+        .settingsCard {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 13px 14px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--surface)
+        }
+
+        .settingsCardTitle {
+            padding: 1px 1px 6px;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 650;
+            letter-spacing: 1.1px;
+            text-transform: uppercase
+        }
+
+        .settingsCard .switchRow:first-of-type {
+            border-top: 0
+        }
+
+        /* Las filas sueltas de las demás secciones también se leen como
+           tarjetas, sin cambiar su HTML ni sus manejadores. */
+        #settingsMain .settingsSectionContent>.switchRow {
+            margin-bottom: 8px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: var(--surface)
+        }
+
         .topbarCopy {
             flex: 1;
             min-width: 0;
@@ -24731,14 +24769,21 @@
                     const snd = soundOn();
                     const debugToasts = userSetting('debug_toasts', '0', 'zlapy_debug_toasts_' + me.username) === '1';
                     main.innerHTML =
-                        `<div class="settingsSectionContent"><div class="switchRow"><div class="meta"><b>Notificaciones push</b><span>"Nuevo mensaje de ..." fuera de la web</span></div><button class="tgl" id="swPush2" disabled aria-label="Consultando estado de notificaciones"></button></div>
+                        `<div class="settingsSectionContent">
+      <section class="settingsCard" aria-labelledby="setNotifPrefs">
+      <h2 class="settingsCardTitle" id="setNotifPrefs">Preferencias</h2>
+      <div class="switchRow"><div class="meta"><b>Notificaciones push</b><span>"Nuevo mensaje de ..." fuera de la web</span></div><button class="tgl" id="swPush2" disabled aria-label="Consultando estado de notificaciones"></button></div>
       <div class="switchRow"><div class="meta"><b>Push con la app conectada</b><span>Aviso push aunque la app esté abierta en otro dispositivo</span></div><button class="tgl${alwaysPushPref ? ' on' : ''}" id="swAlwaysPush"></button></div>
       <div class="switchRow"><div class="meta"><b>Avisos de inicio de sesión</b><span>Confirma tu sesión al entrar</span></div><button class="tgl${userSetting('security_notifications', '0', 'zlapy_secnotif_' + me.username) === '1' ? ' on' : ''}" id="swSec"></button></div>
       <div class="switchRow"><div class="meta"><b>Sonidos en la app</b><span>Tonos al recibir mensajes</span></div><button class="tgl${snd ? ' on' : ''}" id="swSnd"></button></div>
       <div class="switchRow"><div class="meta"><b>Toasts de depuración</b><span>Mostrar errores y avisos técnicos en pantalla</span></div><button class="tgl${debugToasts ? ' on' : ''}" id="swDebugToasts"></button></div>
-      <div class="sub" id="pushState" style="padding:8px 10px">Consultando estado…</div>
+      </section>
+      <section class="settingsCard" aria-labelledby="setNotifDiag">
+      <h2 class="settingsCardTitle" id="setNotifDiag">Diagnóstico</h2>
+      <div class="sub" id="pushState">Consultando estado…</div>
       <button class="mBtn sec" id="tPush">Probar aviso</button>
-      <div class="sub" style="padding:8px 10px">Por privacidad nunca se muestra el contenido del mensaje.</div></div>`;
+      <div class="sub">Por privacidad nunca se muestra el contenido del mensaje.</div>
+      </section></div>`;
                     pushDiag();
                     document.getElementById('tPush').onclick = async () => {
                         const btn = document.getElementById('tPush');

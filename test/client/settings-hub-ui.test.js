@@ -21,6 +21,14 @@ test('buscar oculta filas y grupos vacíos', () => {
     assert.match(INDEX, /group\.style\.display = any \? '' : 'none'/);
 });
 
+test('Notificaciones usa tarjetas y conserva todos sus controles', () => {
+    assert.match(INDEX, /settingsCard" aria-labelledby="setNotifPrefs"/);
+    assert.match(INDEX, /settingsCard" aria-labelledby="setNotifDiag"/);
+    for (const id of ['swPush2', 'swAlwaysPush', 'swSec', 'swSnd', 'swDebugToasts', 'pushState', 'tPush'])
+        assert.match(INDEX, new RegExp(`id="${id}"`), `conserva #${id}`);
+    assert.match(INDEX, /\.settingsCard \{[\s\S]{0,220}border-radius: 16px/);
+});
+
 test('las filas de Ajustes usan separadores rectos', () => {
     assert.match(INDEX, /\.setGroup \.setRow \{\s*border-radius: 0\s*\}/);
 });
