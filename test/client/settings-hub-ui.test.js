@@ -21,6 +21,10 @@ test('buscar oculta filas y grupos vacíos', () => {
     assert.match(INDEX, /group\.style\.display = any \? '' : 'none'/);
 });
 
+test('las filas de Ajustes usan separadores rectos', () => {
+    assert.match(INDEX, /\.setGroup \.setRow \{\s*border-radius: 0\s*\}/);
+});
+
 test('las filas resumen su estado', () => {
     assert.match(INDEX, /const stateValue = key =>/);
     assert.match(INDEX, /Notification\.permission === 'granted' \? 'Activadas'/);
