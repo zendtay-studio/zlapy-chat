@@ -160,6 +160,18 @@
         else field.removeAttribute('aria-invalid');
     }
 
+    /* Desplaza SOLO el contenedor del formulario: el desplazamiento
+       automático del navegador podía arrastrar también la página y llevar la
+       cabecera hacia arriba al abrir una sección. */
+    function scrollFieldIntoView(element) {
+        if (!element || !refs.content) return;
+        const scroller = refs.content;
+        const view = scroller.getBoundingClientRect();
+        const rect = element.getBoundingClientRect();
+        if (rect.top >= view.top && rect.bottom <= view.bottom) return;
+        scroller.scrollTo({ top: scroller.scrollTop + rect.top - view.top - 12, behavior: 'smooth' });
+    }
+
     function updateSummary() {
         const count = state.selected.length;
         const name = refs.name.value.trim();
@@ -471,13 +483,13 @@
         setFieldError(refs.nameError, refs.name, name ? '' : 'Pon un nombre para el grupo.');
         if (!name) {
             refs.name.focus();
-            refs.name.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            scrollFieldIntoView(refs.name);
             return;
         }
         if (!editMode && !state.selected.length) {
             showToast('Selecciona al menos un participante.');
             refs.search.focus();
-            refs.search.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            scrollFieldIntoView(refs.search);
             return;
         }
         const idApi = window.ZlapyGroupId;
@@ -486,7 +498,7 @@
             setFieldError(refs.idError, refs.customId, idApi.problemaId(customId) || 'Revisa el ID personalizado.');
             refs.customIdDetails.open = true;
             refs.customId.focus();
-            refs.customId.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            scrollFieldIntoView(refs.customId);
             return;
         }
 
@@ -835,7 +847,9 @@
         if (!details) continue;
         details.addEventListener('toggle', () => {
             if (!details.open) return;
-            requestAnimationFrame(() => details.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            /* Doble rAF: el contenido acaba de desplegarse y su altura real
+               llega después del primer frame. */
+            requestAnimationFrame(() => requestAnimationFrame(() => scrollFieldIntoView(details)));
         });
     }
     refs.closeBtn.addEventListener('click', goBack);

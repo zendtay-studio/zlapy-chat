@@ -33,8 +33,10 @@ test('los errores se muestran junto al campo, con aria-invalid y scroll', () => 
     assert.match(JS, /function setFieldError\(element, field, message\)/);
     assert.match(JS, /setAttribute\('aria-invalid', 'true'\)/);
     assert.match(JS, /removeAttribute\('aria-invalid'\)/);
-    assert.match(JS, /scrollIntoView\(\{ block: 'center', behavior: 'smooth' \}\)/);
-    assert.match(JS, /addEventListener\('toggle'[\s\S]{0,200}scrollIntoView/);
+    assert.match(JS, /function scrollFieldIntoView\(element\)/);
+    assert.match(JS, /scroller\.scrollTo\(\{ top: scroller\.scrollTop \+ rect\.top - view\.top - 12, behavior: 'smooth' \}\)/);
+    assert.doesNotMatch(JS, /scrollIntoView/, 'el scroll nunca sale del contenedor del formulario');
+    assert.match(JS, /addEventListener\('toggle'[\s\S]{0,500}scrollFieldIntoView\(details\)/);
 });
 
 test('la página usa las reglas compartidas de ID y las cachea offline', () => {
