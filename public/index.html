@@ -14965,11 +14965,19 @@
                     nameOf: displayNameOf
                 });
                 const fresh = u => reparto.freshByUser[u] || 0;
+                /* Si el @usuario viaja como alias opaco no se puede pedir su
+                   perfil; la historia trae la foto autorizada por el servidor. */
+                const storyAvatars = new Map();
+                for (const story of myStories || []) {
+                    if (story && story.from && story.fromAvatar && !storyAvatars.has(story.from))
+                        storyAvatars.set(story.from, story.fromAvatar);
+                }
                 const storyUserHtml = u => {
                     const p = profilesCache[u] || {};
                     const name = p.name || u;
                     const n = fresh(u);
-                    return `<div class="storyAv${n ? '' : ' seen'}" onclick="viewStory('${jsArg(u)}')" title="${escapeHtml(name)}"><div class="ring"><div class="in"><img src="${escapeHtml(p.avatar || avatarUrl(u, p.id))}" alt=""></div>${n ? `<span class="count">${n > 9 ? '9+' : n}</span>` : ''}</div><span class="storyName">${escapeHtml(name)}</span></div>`;
+                    const avatar = p.avatar || storyAvatars.get(u) || avatarUrl(u, p.id);
+                    return `<div class="storyAv${n ? '' : ' seen'}" onclick="viewStory('${jsArg(u)}')" title="${escapeHtml(name)}"><div class="ring"><div class="in"><img src="${escapeHtml(avatar)}" alt=""></div>${n ? `<span class="count">${n > 9 ? '9+' : n}</span>` : ''}</div><span class="storyName">${escapeHtml(name)}</span></div>`;
                 };
                 const myP = (typeof profilesCache !== 'undefined' && profilesCache[me.username]) || {};
                 let html = `<div class="storyAv add" onclick="openStoriesPage()" title="Añadir historia"><div class="ring"><div class="in">+</div></div><span class="storyName">Añadir</span></div>`;
@@ -22076,7 +22084,7 @@
                 const isMine = s.from === me.username;
                 const p = profilesCache[s.from] || {};
                 const av = document.getElementById('storyAvatar');
-                av.innerHTML = `<img src="${escapeHtml(p.avatar || avatarUrl(s.from, p.id))}" style="width:100%;height:100%;object-fit:cover;border-radius:50%" alt="">`;
+                av.innerHTML = `<img src="${escapeHtml(p.avatar || s.fromAvatar || avatarUrl(s.from, p.id))}" style="width:100%;height:100%;object-fit:cover;border-radius:50%" alt="">`;
                 av.onclick = openStoryOwnerProfile;
                 document.getElementById('storyWho').onclick = openStoryOwnerProfile;
                 document.getElementById('storyWho').textContent = isMine ? 'Tú' : (p.name || s.from);

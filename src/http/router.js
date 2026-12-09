@@ -50,7 +50,7 @@ const { blockedSet, groupCache, profiles, stories, users } = require('../state.j
 const { getGiphySearch, getLegacyDefaultSticker, getStickerBlob, getStickerDiscover, getStickers, postCreateSticker, postStickers } = require('../stickers/routes.js');
 const { getStories, postStory, postStoryLike } = require('../stories/routes.js');
 const { byName, resolveAccount, wantsAlwaysPush } = require('../users/helpers.js');
-const { isBlockedBy, isContact, privacyFor, publicName } = require('../users/privacy.js');
+const { isBlockedBy, isContact, permite, privacyFor, publicName } = require('../users/privacy.js');
 
 /* Resuelve una cuenta por @usuario o por su alias opaco (UUID). Los
    integrantes que ocultan el @usuario llegan al cliente como UUID, así que
@@ -127,7 +127,13 @@ const handlePublicRoutes = (req, res, url, data, actor) => {
         /* El identificador opaco (UUID) solo resuelve con relación autorizada
            con quien mira; el @usuario sigue resolviendo por nombre. */
         const byId = /^[0-9a-f-]{36}$/i.test(identifier);
-        const user = byId ? resolveAccount(identifier, viewer) : byName(identifier.toLowerCase());
+        let user = byId ? resolveAccount(identifier, viewer) : byName(identifier.toLowerCase());
+        /* Una historia visible ya revela al autor: su alias opaco puede
+           resolver el identicon aunque no exista relación de contacto. */
+        if (!user && byId) {
+            const account = users.get(identifier);
+            if (account && permite(profiles[account.username], 'historias', viewer)) user = account;
+        }
         // Un grupo sin foto usa su identificador interno para generar un
         // avatar propio (con otro diseño que el de las personas).
         if (!user && identifier.startsWith('g_')) {

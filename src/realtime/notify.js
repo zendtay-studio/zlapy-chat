@@ -170,6 +170,11 @@ const storyForViewer = (s, username, likedSet) => {
     if (s.from === username) return s;
     const { viewers, likes, keys, ...story } = s;
     story.keybox = (keys || []).find(k => k.to === username) || null;
+    /* Con el @usuario oculto el cliente solo recibe el alias opaco y no puede
+       pedir el perfil para cargar la foto. Se adjunta a la historia que ya
+       puede ver, y SOLO si la privacidad de su foto permite mostrársela. */
+    if (publicName(s.from, username) !== s.from && permite(profiles[s.from], 'foto', username))
+        story.fromAvatar = (profiles[s.from] && profiles[s.from].avatar) || '';
     return { ...story, liked: likedSet ? likedSet.has(username) : (likes || []).includes(username) };
 };
 function pushStories() {
