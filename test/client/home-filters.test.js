@@ -39,7 +39,8 @@ test('la cabecera presenta Chats, el resumen y el acceso a Ajustes', () => {
 });
 
 test('las filas del inicio mantienen la densidad de la demo', () => {
-    assert.match(INDEX, /#contacts \.contact-list-row\s*\{[^}]*min-height:\s*68px/s);
+    assert.match(INDEX, /#contacts \.contact-list-row,\s*#contacts \.archivedEntry\s*\{[^}]*min-height:\s*68px[^}]*border-bottom: 1px solid var\(--line\)/s);
+    assert.match(INDEX, /#storiesRow\s*\{[^}]*border-bottom: 1px solid var\(--line\)/s);
 });
 
 test('el chip activo se marca y la lista vuelve arriba', () => {

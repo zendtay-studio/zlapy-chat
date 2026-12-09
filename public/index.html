@@ -11659,6 +11659,75 @@
             text-align: center
         }
 
+        /* Hub de Ajustes: buscador, grupos y valor de estado por fila. */
+        .settingsSearchWrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 42px;
+            margin: 2px 0 8px;
+            padding: 0 12px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: var(--surface-raised)
+        }
+
+        .settingsSearchWrap svg {
+            width: 18px;
+            height: 18px;
+            flex: none;
+            fill: none;
+            stroke: var(--muted);
+            stroke-width: 1.9;
+            stroke-linecap: round
+        }
+
+        .settingsSearchWrap input {
+            flex: 1;
+            min-width: 0;
+            padding: 10px 0;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: var(--text);
+            font-size: 13.5px
+        }
+
+        .settingsSearchWrap input::placeholder {
+            color: #75858e
+        }
+
+        .setGroupLabel {
+            padding: 12px 10px 4px;
+            color: var(--muted);
+            font-size: 10.5px;
+            font-weight: 650;
+            letter-spacing: 1.2px;
+            text-transform: uppercase
+        }
+
+        .setGroup:first-of-type .setGroupLabel {
+            padding-top: 2px
+        }
+
+        .setRow .setValue {
+            flex: none;
+            max-width: 42%;
+            overflow: hidden;
+            color: var(--muted);
+            font-size: 11.5px;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .settingsSearchEmpty {
+            display: none;
+            padding: 28px 18px;
+            color: var(--muted);
+            font-size: 12.5px;
+            text-align: center
+        }
+
         .topbarCopy {
             flex: 1;
             min-width: 0;
@@ -11699,12 +11768,18 @@
             border: 0
         }
 
-        /* Filas más densas, como la demo: menos aire entre chats y los
-           iconos de estado en una columna corta. */
-        #contacts .contact-list-row {
+        /* Filas más densas, como la demo: menos aire entre chats, separador
+           visible y los iconos de estado en una columna corta. */
+        #contacts .contact-list-row,
+        #contacts .archivedEntry {
             min-height: 68px;
             padding-top: 8px;
-            padding-bottom: 8px
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--line)
+        }
+
+        #storiesRow {
+            border-bottom: 1px solid var(--line)
         }
 
         #contacts .contactAside {
@@ -24094,15 +24169,53 @@
                     ['datos', 'Datos y almacenamiento', 'Caché, almacenamiento y limpieza'],
                     ['version', 'Información técnica', 'Aplicación, navegador y servidor']
                 ];
+                /* Se agrupan por contexto sin tocar el orden de `rows`: la
+                   búsqueda y las pruebas de orden parten de la misma fuente. */
+                const groups = [
+                    ['Tu cuenta', ['perfil', 'cuenta', 'priv']],
+                    ['Experiencia', ['chats', 'apariencia', 'notif', 'media']],
+                    ['Sistema', ['datos', 'version']]
+                ];
+                const rowByKey = Object.fromEntries(rows.map(row => [row[0], row]));
+                const stateValue = key => key === 'notif'
+                    ? (typeof Notification === 'undefined' ? 'Sin API'
+                        : Notification.permission === 'granted' ? 'Activadas'
+                            : Notification.permission === 'denied' ? 'Bloqueadas' : 'Sin permiso')
+                    : key === 'version' ? `v${APP_BUILD_VERSION}` : '';
+                const rowHtml = key => {
+                    const row = rowByKey[key];
+                    if (!row) return '';
+                    const value = stateValue(key);
+                    return `<div class="setRow" data-s="${row[0]}"><div class="pic">${SET_ICON[row[0]] || SET_ICON.general}</div><div class="meta"><b>${row[1]}</b><span>${row[0] === 'version' ? `zlapy v${APP_BUILD_VERSION} · ${APP_BUILD_DATE}` : row[2]}</span></div>${value ? `<span class="setValue">${value}</span>` : ''}<span class="sub">›</span></div>`;
+                };
                 el.innerHTML =
                     `<div class="setHead" onclick="openSettingsSection('perfil')">
         <div class="avWrap"><div class="bigAv" id="setAvatar"></div>${p.note ? `<div class="noteFloat">${decorateMarkdownInline(String(p.note).slice(0, 40))}</div>` : ''}</div>
         <b>${escapeHtml(p.name || me.username)}</b><span>@${me.username}</span>
       </div>` +
-                    rows.map(r => `<div class="setRow" data-s="${r[0]}"><div class="pic">${SET_ICON[r[0]] || SET_ICON.general}</div><div class="meta"><b>${r[1]}</b><span>${r[0] === 'version' ? `zlapy v${APP_BUILD_VERSION} · ${APP_BUILD_DATE}` : r[2]}</span></div><span class="sub">›</span></div>`).join('');
+                    `<div class="settingsSearchWrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg><input class="settingsSearchInput" type="search" placeholder="Buscar en Ajustes" aria-label="Buscar en Ajustes"></div>` +
+                    groups.map(([label, keys]) => `<div class="setGroup"><div class="setGroupLabel">${label}</div>${keys.map(rowHtml).join('')}</div>`).join('') +
+                    `<p class="settingsSearchEmpty">No hay ajustes que coincidan con la búsqueda.</p>`;
                 setAvatar(document.getElementById('setAvatar'), p);
                 el.querySelectorAll('.setRow').forEach(node => node.onclick = () => openSettingsSection(node.dataset.s));
                 el.querySelectorAll('.setRow[data-s]').forEach(node => node.classList.toggle('active', node.dataset.s === settingsSection));
+                const settingsSearch = el.querySelector('.settingsSearchInput');
+                const settingsSearchEmpty = el.querySelector('.settingsSearchEmpty');
+                if (settingsSearch) settingsSearch.addEventListener('input', () => {
+                    const query = settingsSearch.value.trim().toLowerCase();
+                    let visible = 0;
+                    el.querySelectorAll('.setRow[data-s]').forEach(row => {
+                        const match = !query || row.textContent.toLowerCase().includes(query);
+                        row.style.display = match ? '' : 'none';
+                        if (match) visible++;
+                    });
+                    el.querySelectorAll('.setGroup').forEach(group => {
+                        const any = [...group.querySelectorAll('.setRow[data-s]')]
+                            .some(row => row.style.display !== 'none');
+                        group.style.display = any ? '' : 'none';
+                    });
+                    if (settingsSearchEmpty) settingsSearchEmpty.style.display = visible ? 'none' : 'block';
+                });
                 el.dataset.hubUser = me.username;
             }
             /* El editor de perfil (#profileSheet) se puede integrar como
