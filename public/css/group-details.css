@@ -2018,3 +2018,11 @@ body {
         padding: 18px 16px
     }
 }
+
+/* El avatar de esta ficha siempre representa un grupo: misma forma que en
+   el inicio (cuadrado redondeado), también para el collage interior. */
+.hero-avatar,
+.hero-avatar .avatar-art,
+.hero-avatar .collage {
+    border-radius: 30%
+}

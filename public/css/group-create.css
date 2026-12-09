@@ -1787,3 +1787,10 @@
         padding: 14px 22px
     }
 }
+
+/* El avatar de esta página siempre representa un grupo. */
+.avatar,
+.avatar-art,
+.avatar-img {
+    border-radius: 30%
+}
