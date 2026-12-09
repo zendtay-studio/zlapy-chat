@@ -1768,3 +1768,22 @@
     color: var(--text);
     box-shadow: 0 1px 6px #0005
 }
+
+/* Cabecera con aire bajo la barra de estado: antes el título quedaba pegado
+   arriba y el bloque de texto no se centraba con la flecha. */
+.appbar {
+    align-items: center;
+    min-height: calc(64px + env(safe-area-inset-top, 0px));
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    padding-bottom: 14px
+}
+
+.appbar-copy {
+    align-self: center
+}
+
+@media (min-width: 900px) {
+    .appbar {
+        padding: 14px 22px
+    }
+}
