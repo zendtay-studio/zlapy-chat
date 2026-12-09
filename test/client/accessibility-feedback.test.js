@@ -91,6 +91,25 @@ test('la cabecera del chat usa círculos y no conserva el hover en táctil', () 
     assert.match(INDEX, /@media \(hover: none\)\s*\{[\s\S]{0,240}#inputbar \.btn:active/);
 });
 
+test('el panel de contacto es compacto y reutiliza el interruptor existente', () => {
+    const panel = seccion(INDEX, '<aside id="contactPanel"', '<aside id="groupPanel"');
+    assert.match(panel, /class="cpHero"/);
+    assert.match(panel, /id="cpMute"[^>]*role="switch"/);
+    assert.match(panel, /id="cpDesc"[^>]*hidden/);
+    assert.doesNotMatch(panel, /style="align-items:center;text-align:center"/);
+    for (const id of ['cpAvatar', 'cpName', 'cpUsername', 'cpPresence', 'cpCall', 'cpVideo', 'cpChat', 'cpCommonList'])
+        assert.match(panel, new RegExp(`id="${id}"`), `conserva #${id}`);
+    assert.match(INDEX, /button\.getAttribute\('role'\) === 'switch'[\s\S]{0,160}aria-checked/);
+    assert.match(panel, /id="cpPresenceDot"/);
+    assert.match(panel, /id="cpMuteHint"/);
+    assert.match(panel, /id="cpBlock"/);
+    assert.match(panel, /id="cpRemove"/);
+    assert.match(INDEX, /#contactPanel #cpMuteIcon\[hidden\][\s\S]{0,80}display: none/);
+    assert.match(INDEX, /#contactPanel \.cpAction\s*\{[^}]*min-height: 70px/s);
+    assert.match(INDEX, /blockButton\.onclick[\s\S]{0,180}chatMenuAction\('block', username\)/);
+    assert.match(INDEX, /removeButton\.onclick[\s\S]{0,180}removeContactFromChat\(username\)/);
+});
+
 test('Ctrl/Cmd+K lleva al buscador de chats', () => {
     assert.match(INDEX, /event\.ctrlKey \|\| event\.metaKey/);
     assert.match(INDEX, /event\.key\.toLowerCase\(\) !== 'k'/);

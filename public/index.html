@@ -2076,13 +2076,15 @@
         #contactPanel main {
             flex: 1;
             overflow-y: auto;
-            padding: 20px;
+            padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            align-items: stretch;
+            gap: 12px;
             width: 100%;
             max-width: 560px;
-            margin: 0 auto
+            margin: 0 auto;
+            text-align: left
         }
 
         /* Acciones del perfil: rejilla de 4 columnas que se REPARTEN el ancho
@@ -2098,6 +2100,13 @@
             gap: 8px;
             width: 100%;
             margin: 8px 0
+        }
+
+        /* En el panel lateral el silencio es un interruptor aparte: quedan las
+           tres acciones de comunicación, con más aire para sus etiquetas. */
+        #contactPanel .profileActions {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            margin: 2px 0
         }
 
         #contactPanel .cpAction,
@@ -2355,12 +2364,12 @@
         #contactPanel .avWrap {
             position: relative;
             align-self: center;
-            margin-top: 26px
+            margin-top: 0
         }
 
         #contactPanel .bigAv {
-            width: 110px;
-            height: 110px;
+            width: 76px;
+            height: 76px;
             border-radius: 50%;
             background: var(--accent);
             color: var(--accent-ink);
@@ -2368,9 +2377,204 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 40px;
+            font-size: 28px;
+            font-weight: 650;
             cursor: pointer;
             flex: none
+        }
+
+        #contactPanel .cpPresenceDot {
+            position: absolute;
+            right: -1px;
+            bottom: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #7fd1b9;
+            border: 3px solid var(--page)
+        }
+
+        /* Identidad compacta: antes el avatar de 110 px y el nombre centrado
+           dejaban media pantalla vacía antes de las acciones. */
+        #contactPanel .cpHero {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+            padding: 2px
+        }
+
+        #contactPanel .cpIdentity {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px
+        }
+
+        #contactPanel .cpIdentity b {
+            max-width: 100%;
+            font-size: 21px;
+            font-weight: 650;
+            line-height: 1.2;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        #contactPanel .cpUsername,
+        #contactPanel .cpPresence {
+            font-size: 13px
+        }
+
+        #contactPanel .cpMuteRow {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--surface)
+        }
+
+        #contactPanel .cpMuteCopy {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px
+        }
+
+        #contactPanel .cpMuteCopy b {
+            font-size: 14.5px;
+            font-weight: 600
+        }
+
+        #contactPanel .cpMuteCopy .sub {
+            font-size: 12px
+        }
+
+        /* Sin descripción no se dibuja una tarjeta vacía. */
+        #contactPanel .cpInfoCard:has(#cpDesc[hidden]) {
+            display: none
+        }
+
+        #contactPanel .cpDesc {
+            font-size: 13.5px;
+            line-height: 1.45
+        }
+
+        #contactPanel .cpRest {
+            padding: 0 2px
+        }
+
+        /* `hidden` no oculta elementos SVG: el icono del altavoz se dibujaba
+           encima del interruptor. */
+        #contactPanel #cpMuteIcon[hidden],
+        #contactPanel #cpMuteLabel[hidden] {
+            display: none
+        }
+
+        #contactPanel .cpCardTitle {
+            margin-bottom: 8px;
+            font-size: 11px;
+            font-weight: 650;
+            letter-spacing: 1.1px;
+            text-transform: uppercase;
+            color: var(--muted)
+        }
+
+        /* Acciones como tarjetas (demo): icono y etiqueta dentro del mismo
+           bloque, con la llamada destacada como acción principal. */
+        #contactPanel .cpAction {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 70px;
+            padding: 8px 4px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: var(--surface-raised);
+            color: var(--text);
+            font-size: 12px;
+            font-weight: 550
+        }
+
+        #contactPanel .cpAction .cpActionIcon {
+            width: 26px;
+            height: 26px;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            color: inherit
+        }
+
+        #contactPanel .cpAction .cpActionIcon svg {
+            width: 24px;
+            height: 24px
+        }
+
+        #contactPanel #cpCall {
+            border-color: transparent;
+            background: var(--accent);
+            color: var(--accent-ink)
+        }
+
+        @media (hover: hover) {
+            #contactPanel .cpAction:hover .cpActionIcon {
+                border-color: transparent;
+                background: transparent;
+                transform: none
+            }
+
+            #contactPanel .cpAction:not(#cpCall):hover {
+                background: var(--surface-hover)
+            }
+
+            #contactPanel #cpCall:hover {
+                filter: brightness(1.12)
+            }
+        }
+
+        #contactPanel .cpGroupChevron {
+            margin-left: auto;
+            color: var(--muted);
+            font-size: 20px;
+            line-height: 1
+        }
+
+        #contactPanel .cpDangerCard {
+            padding: 4px 14px
+        }
+
+        #contactPanel .cpDangerRow {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            min-height: 52px;
+            padding: 8px 0;
+            border: 0;
+            background: none;
+            color: #ff8a80;
+            font-size: 14.5px;
+            text-align: left
+        }
+
+        #contactPanel .cpDangerRow+.cpDangerRow {
+            border-top: 1px solid var(--line)
+        }
+
+        #contactPanel .cpDangerRow svg {
+            width: 21px;
+            height: 21px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round
         }
 
         #contactPanel .bigAv img {
@@ -22724,10 +22928,18 @@
                 const label = button.querySelector('span:last-child');
                 const action = muted ? 'Reactivar avisos' : 'Silenciar';
                 button.setAttribute('aria-pressed', String(muted));
+                /* El mismo estado sirve al interruptor .tgl del panel y al
+                   botón de acción de la hoja completa. */
+                if (button.getAttribute('role') === 'switch') {
+                    button.setAttribute('aria-checked', String(muted));
+                    button.classList.toggle('on', muted);
+                }
                 button.setAttribute('aria-label', action);
                 button.title = action;
                 button.dataset.contactUsername = username;
                 label.textContent = muted ? 'Silenciado' : 'Silenciar';
+                const hint = button.id === 'cpMute' ? document.getElementById('cpMuteHint') : null;
+                if (hint) hint.textContent = muted ? 'Los avisos de este contacto no sonarán' : 'Los avisos de este contacto sonarán';
                 icon.innerHTML = muted
                     ? '<path d="m3 3 18 18"/><path d="M18 9a6 6 0 0 0-8.5-5.4M6 8.4c.1 5.9-3 6.6-3 8.6h12"/><path d="M10 21h4"/>'
                     : '<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>';
@@ -22779,6 +22991,15 @@
                     members.textContent = `${group.members.length} integrantes`;
                     copy.append(name, members);
                     button.append(icon, copy);
+                    /* El chevrón solo tiene sentido en el panel lateral; la
+                       hoja completa conserva su fila tal cual. */
+                    if (listId === 'cpCommonList') {
+                        const chevron = document.createElement('span');
+                        chevron.className = 'cpGroupChevron';
+                        chevron.setAttribute('aria-hidden', 'true');
+                        chevron.textContent = '›';
+                        button.append(chevron);
+                    }
                     button.addEventListener('click', () => openGroup(group.id));
                     list.append(button);
                 }
@@ -22800,7 +23021,7 @@
                 presence.textContent = ownProfile ? 'Este eres tú' : p.online !== undefined
                     ? presenceText({ online: p.online, lastSeen: p.lastSeen })
                     : (contactPresence ? presenceText(contactPresence) : 'Presencia no disponible');
-                presence.style.color = p.online ? 'var(--accent)' : '';
+                presence.style.color = p.online ? 'var(--accent-readable)' : '';
                 const av = document.getElementById('csAvatar');
                 av.style.opacity = 1;
                 av.innerHTML = `<img src="${escapeHtml(p.avatar || avatarUrl(username, p.id))}" alt="">`;
@@ -22877,7 +23098,9 @@
                 presence.textContent = p.online !== undefined
                     ? presenceText({ online: p.online, lastSeen: p.lastSeen })
                     : (contactPresence ? presenceText(contactPresence) : 'Presencia no disponible');
-                presence.style.color = p.online ? 'var(--accent)' : '';
+                presence.style.color = p.online ? 'var(--accent-readable)' : '';
+                const presenceDot = document.getElementById('cpPresenceDot');
+                if (presenceDot) presenceDot.hidden = !p.online;
                 const av = document.getElementById('cpAvatar');
                 av.style.opacity = 1;
                 av.innerHTML = `<img src="${escapeHtml(p.avatar || avatarUrl(username, p.id))}" alt="">`;
@@ -22917,6 +23140,20 @@
                 document.getElementById('cpMute').onclick = async () => {
                     const muted = !chatPref(dmPrefKey(username)).muted;
                     await applyChatPrefs([dmPrefKey(username)], { muted });
+                };
+                const blockButton = document.getElementById('cpBlock');
+                if (blockButton) {
+                    blockButton.querySelector('span').textContent = isBlocked(username) ? 'Desbloquear contacto' : 'Bloquear contacto';
+                    blockButton.onclick = async () => {
+                        await chatMenuAction('block', username);
+                        if (cpTarget === username)
+                            blockButton.querySelector('span').textContent = isBlocked(username) ? 'Desbloquear contacto' : 'Bloquear contacto';
+                    };
+                }
+                const removeButton = document.getElementById('cpRemove');
+                if (removeButton) removeButton.onclick = async () => {
+                    await removeContactFromChat(username);
+                    if (!contacts.some(contact => contact.username === username)) dismissLayer('panel-contact');
                 };
                 panel.classList.add('on');
                 panel.setAttribute('aria-hidden', 'false');
@@ -27619,17 +27856,20 @@
                     </svg><svg class="icBack" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" hidden>
                         <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"></path>
                     </svg></button><b>Información del contacto</b><span style="flex:1"></span></header>
-            <main style="align-items:center;text-align:center">
-                <div class="avWrap">
-                    <div class="bigAv" id="cpAvatar" role="button" tabindex="0" aria-label="Ver foto de perfil"></div>
-                    <div class="noteFloat" id="cpNoteFloat" style="display:none"></div>
-                </div>
-                <b id="cpName" style="font-size:22px"></b>
-                <div class="sub" id="cpUsername"></div>
-                <div class="sub" id="cpPresence"></div>
-                <div id="cpDesc" class="sub" hidden></div>
-                <div class="sub" id="cpRest" style="display:none;color:#53bdeb">Este contacto tiene restricciones de
-                    privacidad activadas</div>
+            <main>
+                <section class="cpHero" aria-label="Identidad del contacto">
+                    <div class="avWrap">
+                        <div class="bigAv" id="cpAvatar" role="button" tabindex="0" aria-label="Ver foto de perfil"></div>
+                        <span class="cpPresenceDot" id="cpPresenceDot" hidden aria-hidden="true"></span>
+                        <div class="noteFloat" id="cpNoteFloat" style="display:none"></div>
+                    </div>
+                    <div class="cpIdentity">
+                        <b id="cpName"></b>
+                        <div class="sub cpUsername" id="cpUsername"></div>
+                        <div class="sub cpPresence" id="cpPresence"></div>
+                    </div>
+                </section>
+
                 <div class="profileActions" aria-label="Acciones del perfil">
                     <button class="cpAction" id="cpCall" type="button" aria-label="Llamar" title="Llamar">
                         <span class="cpActionIcon"><svg viewBox="0 0 24 24" aria-hidden="true">
@@ -27650,14 +27890,50 @@
                         </svg></span>
                         <span>Mensaje</span>
                     </button>
-                    <button class="cpAction" id="cpMute" type="button" aria-label="Silenciar" title="Silenciar" aria-pressed="false">
-                        <span class="cpActionIcon"><svg id="cpMuteIcon" viewBox="0 0 24 24" aria-hidden="true"></svg></span>
-                        <span id="cpMuteLabel">Silenciar</span>
-                    </button>
                 </div>
+
+                <section class="cpCard cpInfoCard" aria-labelledby="cpInfoTitle">
+                    <h2 class="cpCardTitle" id="cpInfoTitle">Información</h2>
+                    <div id="cpDesc" class="sub cpDesc" hidden></div>
+                </section>
+
+                <div class="sub cpRest" id="cpRest" style="display:none">Este contacto tiene restricciones de
+                    privacidad activadas</div>
+
                 <section id="cpCommonGroups" class="cpCard" aria-labelledby="cpCommonTitle">
                     <h2 class="cpCardTitle" id="cpCommonTitle">Grupos en común <span class="cpCount" id="cpCommonCount">0</span></h2>
                     <div class="cpGroupsList" id="cpCommonList"></div>
+                </section>
+
+                <div class="cpMuteRow">
+                    <div class="cpMuteCopy">
+                        <b>Silenciar notificaciones</b>
+                        <span class="sub" id="cpMuteHint">Los avisos de este contacto sonarán</span>
+                    </div>
+                    <button class="tgl" id="cpMute" type="button" role="switch" aria-checked="false"
+                        aria-label="Silenciar notificaciones" title="Silenciar notificaciones">
+                        <svg id="cpMuteIcon" viewBox="0 0 24 24" aria-hidden="true" hidden></svg>
+                        <span id="cpMuteLabel" hidden>Silenciar</span>
+                    </button>
+                </div>
+
+                <section class="cpCard cpDangerCard" aria-label="Acciones con el contacto">
+                    <button class="cpDangerRow" id="cpBlock" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="m5.6 5.6 12.8 12.8"></path>
+                        </svg>
+                        <span>Bloquear contacto</span>
+                    </button>
+                    <button class="cpDangerRow" id="cpRemove" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3.5 6.5h17"></path>
+                            <path d="M18.5 6.5v12a2 2 0 01-2 2h-9a2 2 0 01-2-2v-12"></path>
+                            <path d="M9 6.5v-2a2 2 0 012-2h2a2 2 0 012 2v2"></path>
+                            <path d="M10 11v5M14 11v5"></path>
+                        </svg>
+                        <span>Eliminar contacto</span>
+                    </button>
                 </section>
             </main>
         </div>
