@@ -1578,3 +1578,193 @@
                 transition-duration: .01ms !important
             }
         }
+
+/* ---------- Jerarquía visual de la demo ----------
+   Se añade al final para mandar sobre las variantes responsive anteriores,
+   pero conserva todos los componentes y estados reales de la página. */
+
+.identity {
+    padding: 16px 16px 12px;
+    border-bottom: 0;
+    background: transparent
+}
+
+.identity-top {
+    align-items: center;
+    gap: 14px
+}
+
+.avatar {
+    width: 76px;
+    height: 76px
+}
+
+.avatar-art .icon {
+    width: 30px;
+    height: 30px
+}
+
+.camera-badge {
+    width: 26px;
+    height: 26px
+}
+
+.identity-description {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--panel)
+}
+
+.identity-description textarea {
+    min-height: 68px;
+    padding: 0 0 16px;
+    font-size: 14px
+}
+
+.identity-description .char-count {
+    right: 0;
+    bottom: 4px
+}
+
+/* Participantes como tarjeta, con la etiqueta en mayúsculas de la demo. */
+.participants {
+    margin: 12px 16px 0;
+    padding: 13px 14px 6px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--panel)
+}
+
+.participants .section-head {
+    padding: 0 0 10px
+}
+
+.participants .section-head h2 {
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--muted)
+}
+
+.participants .section-head p {
+    font-size: 11.5px
+}
+
+.count-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    background: #ffffff12;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.participants .chips,
+.participants .chips-empty {
+    padding: 0 0 10px
+}
+
+.participants .search {
+    height: 44px;
+    margin: 0 0 6px;
+    border-color: var(--line);
+    background: var(--bg)
+}
+
+.participants .contact {
+    grid-template-columns: 38px minmax(0, 1fr) 24px;
+    gap: 11px;
+    min-height: 54px;
+    padding: 7px 2px
+}
+
+.participants .contact::after {
+    left: 49px
+}
+
+.participants .person-avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 12px
+}
+
+/* Acordeones y permisos: mismo material que las tarjetas de la demo. */
+.advanced {
+    margin: 12px 16px 0;
+    border-color: var(--line);
+    border-radius: 16px
+}
+
+.adv-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: #ffffff0d;
+    color: var(--muted)
+}
+
+.adv-icon .icon {
+    width: 17px;
+    height: 17px
+}
+
+.adv-copy b {
+    font-size: 14px;
+    font-weight: 600
+}
+
+.adv-body {
+    gap: 10px;
+    padding: 10px 14px 14px
+}
+
+.adv-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 9px 0
+}
+
+.adv-row+.adv-row {
+    border-top: 1px solid var(--line)
+}
+
+.adv-label {
+    min-width: 0
+}
+
+.adv-label b {
+    font-size: 13.5px;
+    font-weight: 550
+}
+
+.adv-label span {
+    font-size: 11.5px
+}
+
+.seg {
+    width: 100%;
+    gap: 4px;
+    padding: 3px;
+    border: 0;
+    border-radius: 11px;
+    background: #0e181e
+}
+
+.seg button {
+    flex: 1 1 auto;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 550
+}
+
+.seg button.on {
+    background: var(--panel-2);
+    color: var(--text);
+    box-shadow: 0 1px 6px #0005
+}
