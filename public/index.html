@@ -4,7 +4,7 @@
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport"
-        content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+        content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="theme-color" content="#111b21">
     <script>
         const isMobilePlatform = (navigator.userAgentData && navigator.userAgentData.mobile)
@@ -1755,11 +1755,14 @@
             transition: transform .16s ease, filter .16s ease, background .16s ease
         }
 
-        .topbar .btn:hover,
-        .search .btn:hover,
-        #myAvatar:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.12)
+        @media (hover: hover) {
+
+            .topbar .btn:hover,
+            .search .btn:hover,
+            #myAvatar:hover {
+                transform: translateY(-1px);
+                filter: brightness(1.12)
+            }
         }
 
         @keyframes public-list-enter {
@@ -9406,10 +9409,24 @@
             color: #9ba5b0
         }
 
-        #inputbar .btn:hover,
-        .btn:hover {
-            background: var(--surface-hover);
-            color: var(--text)
+        /* :hover no existe en táctil y el navegador lo deja «pegado» tras el
+           toque: el fondo cuadrado se quedaba encendido en el botón pulsado. */
+        @media (hover: hover) {
+
+            #inputbar .btn:hover,
+            .btn:hover {
+                background: var(--surface-hover);
+                color: var(--text)
+            }
+        }
+
+        @media (hover: none) {
+
+            #inputbar .btn:active,
+            .btn:active {
+                background: var(--surface-hover);
+                color: var(--text)
+            }
         }
 
         #inputbar .sendRound {
@@ -11211,6 +11228,23 @@
             padding-inline: var(--toolbar-inline-padding)
         }
 
+        /* Los iconos de la cabecera son círculos iguales; el tamaño táctil
+           mínimo de 44 px lo añade la consulta (pointer: coarse) de abajo. */
+        #chatHeader .btn {
+            width: 42px;
+            height: 42px;
+            flex: none;
+            padding: 0;
+            justify-content: center;
+            border-radius: 50%;
+            -webkit-tap-highlight-color: transparent
+        }
+
+        #chatHeader .btn svg {
+            width: 24px;
+            height: 24px
+        }
+
         #backBtn {
             width: var(--toolbar-control-size);
             height: var(--toolbar-control-size);
@@ -11258,6 +11292,139 @@
                 background: transparent
             }
         }
+        /* Avisos: una sola región viva, apilada y con cierre al toque. */
+        #toastHost {
+            position: fixed;
+            left: 50%;
+            bottom: calc(24px + env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            z-index: 120;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: min(92vw, 420px);
+            pointer-events: none
+        }
+
+        .toastItem {
+            pointer-events: auto;
+            cursor: pointer;
+            max-width: 100%;
+            padding: 11px 16px;
+            border: 1px solid #ffffff14;
+            border-radius: 12px;
+            background: #233138;
+            color: var(--text);
+            font-size: 14px;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+            box-shadow: 0 8px 24px #0009;
+            animation: toastIn .18s ease
+        }
+
+        .toastItem.error {
+            border-color: #ff8a8055
+        }
+
+        .toastItem.success {
+            border-color: color-mix(in srgb, var(--accent-readable) 42%, transparent)
+        }
+
+        .toastItem.leaving {
+            opacity: 0;
+            transform: translateY(4px);
+            transition: opacity .18s, transform .18s
+        }
+
+        @keyframes toastIn {
+            from {
+                opacity: 0;
+                transform: translateY(6px)
+            }
+        }
+
+        @media (max-width:768px) {
+            #toastHost {
+                bottom: calc(86px + env(safe-area-inset-bottom))
+            }
+        }
+
+        /* Estado de la señalización: visible al reconectar, oculto si todo va bien. */
+        .connChip {
+            flex: none;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #3a2e18;
+            color: #f0c674;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap
+        }
+
+        /* Sin conexión al arrancar: reintentar en vez de fingir que la sesión murió. */
+        #offlineGate {
+            position: fixed;
+            inset: 0;
+            z-index: 130;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            background: #0b141aee;
+            backdrop-filter: blur(4px)
+        }
+
+        #offlineGate .offlineBox {
+            width: min(100%, 340px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding: 24px;
+            border: 1px solid var(--line);
+            border-radius: 20px;
+            background: var(--surface);
+            text-align: center
+        }
+
+        #offlineGate b {
+            font-size: 18px
+        }
+
+        #offlineGate span {
+            color: var(--muted);
+            font-size: 13.5px;
+            line-height: 1.45
+        }
+
+        #offlineGate button {
+            margin-top: 6px;
+            min-height: 44px;
+            padding: 0 22px;
+            border: 1px solid color-mix(in srgb, var(--accent-ink) 16%, transparent);
+            border-radius: 13px;
+            background: var(--accent);
+            color: var(--accent-ink);
+            font-weight: 600
+        }
+
+        /* Foco visible para TODO lo interactivo; :where() no pisa estilos concretos. */
+        :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+            outline: 2px solid var(--accent-readable);
+            outline-offset: 2px
+        }
+
+        /* En pantallas de dedo, las cabeceras no bajan de 44 px. */
+        @media (pointer: coarse) {
+
+            .topbar .btn,
+            #chatHeader .btn,
+            .sheetPage > header .iconBtn,
+            #contactPanel header .iconBtn {
+                min-width: 44px;
+                min-height: 44px
+            }
+        }
     </style>
     <link rel="stylesheet" href="/css/theme.css">
     <script src="/js/interaction-guard.js" defer></script>
@@ -11272,6 +11439,7 @@
         <div class="topbar">
             <div id="myAvatar" onclick="openProfile()"></div>
             <b id="meName"></b>
+            <span class="connChip" id="connChip" hidden>Reconectando…</span>
             <button class="btn requestsBtn" type="button" onclick="openContactRequests()" style="display:none"
                 title="Solicitudes" aria-label="Solicitudes">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -11341,7 +11509,7 @@
             </div>
             <div id="noteFloat" onclick="event.stopPropagation();replyToNote()"></div>
         </div>
-        <div id="empty"><b> Zlapy</b><span>Chats y llamadas en tu red local.</span></div>
+        <div id="empty"><b> Zlapy</b><span>Chats y llamadas en tu red local.</span><span class="emptyHint">Elige un chat de la lista o busca un contacto para empezar.</span></div>
         <div id="msgs" style="display:none"></div>
         <div id="floatZone">
             <div id="noteCard" style="display:none"></div>
@@ -11482,7 +11650,7 @@
         <div id="stickerPanel">
             <label class="stickerSearchBox" id="stickerSearchBox" for="stickerSearch">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-                <input id="stickerSearch" placeholder="Buscar stickers" title="Escribe etiquetas separadas por espacios"
+                <input id="stickerSearch" placeholder="Buscar strickers" title="Escribe etiquetas separadas por espacios"
                     autocomplete="off" autocorrect="off"
                     autocapitalize="off" spellcheck="false">
             </label>
@@ -11502,7 +11670,7 @@
                         <path d="M20 19h6v3h-6z" fill="#ffb400"></path>
                     </svg>
                 </button>
-                <button id="stkSourceBbot" type="button" role="tab" aria-selected="false" title="Caras bbot" aria-label="Stickers de caras bbot">
+                <button id="stkSourceBbot" type="button" role="tab" aria-selected="false" title="Caras bbot" aria-label="Strickers de caras bbot">
                     <svg class="bbotFaceIcon" viewBox="0 0 24 24" aria-hidden="true">
                         <circle class="bbotFaceHead" cx="12" cy="12" r="10"></circle>
                         <ellipse class="bbotFaceEye" cx="8.3" cy="11" rx="2.2" ry="2.7"></ellipse>
@@ -11607,7 +11775,7 @@
                         aria-label="Buscar strickers" autocomplete="off" autocorrect="off" autocapitalize="off"
                         spellcheck="false">
                 </label>
-                <div class="stickerPickerTabs" role="tablist" aria-label="Stickers">
+                <div class="stickerPickerTabs" role="tablist" aria-label="Strickers">
                     <button id="storyStickerFavTab" type="button" role="tab" title="Favoritos"
                         aria-label="Favoritos" aria-selected="true">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -11928,7 +12096,7 @@
                         <circle cx="12" cy="12" r="1.8"></circle>
                         <circle cx="12" cy="19" r="1.8"></circle>
                     </svg></button>
-                <button class="hang" onclick="endCall('hangup')"><svg viewBox="0 0 24 24">
+                <button class="hang" onclick="endCall('hangup')" aria-label="Colgar llamada"><svg viewBox="0 0 24 24">
                         <path
                             d="M6 3h3l2 5-2.5 1.5a11 11 0 006 6L16 13l5 2v3a2 2 0 01-2.2 2A16 16 0 014 5.2 2 2 0 016 3z">
                         </path>
@@ -12136,8 +12304,9 @@
         ${opts.html || ''}
         <div class="mBtns"></div>`;
                         const btns = sheet.querySelector('.mBtns');
-                        const cerrar = v => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
-                        const onKey = e => { if (e.key === 'Escape') cerrar(null); };
+                        const cerrarBase = v => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+                        let cerrar = cerrarBase;
+                        const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); cerrar(null); } };
                         (opts.acciones || [{ txt: 'Aceptar', valor: true }]).forEach(a => {
                             const b = document.createElement('button');
                             b.className = 'mBtn ' + (a.tipo || '');
@@ -12155,8 +12324,7 @@
                         overlay.onclick = e => { if (e.target === overlay) cerrar(null); };
                         document.addEventListener('keydown', onKey);
                         document.body.appendChild(overlay);
-                        const input = sheet.querySelector('input,textarea');
-                        if (input) setTimeout(() => input.focus(), 60);
+                        cerrar = bindModalA11y(sheet, cerrarBase);
                     });
                 },
                 confirmar(o) { return this.abrir(o); },
@@ -12187,8 +12355,9 @@
                         if (o.clase) sheet.classList.add(o.clase);
                         const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
                         sheet.innerHTML = `${o.titulo ? `<div class="mTitle">${esc(o.titulo)}</div>` : ''}${o.html || ''}<div class="mBtns"></div>`;
-                        const cerrar = v => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
-                        const onKey = e => { if (e.key === 'Escape') cerrar(null); };
+                        const cerrarBase = v => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+                        let cerrar = cerrarBase;
+                        const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); cerrar(null); } };
                         const btns = sheet.querySelector('.mBtns');
                         (o.acciones || [{ txt: 'Cerrar', valor: null }]).forEach(a => {
                             const b = document.createElement('button');
@@ -12201,11 +12370,46 @@
                         overlay.onclick = e => { if (e.target === overlay) cerrar(null); };
                         document.addEventListener('keydown', onKey);
                         document.body.appendChild(overlay);
+                        cerrar = bindModalA11y(sheet, cerrarBase);
                         if (o.onMount) o.onMount(sheet, cerrar);
                     });
                 },
                 aviso(txt) { return this.abrir({ titulo: txt, acciones: [{ txt: 'Entendido', valor: true }] }); }
             };
+            let modalSeq = 0;
+            /* Los modales propios son diálogos de verdad: se anuncian, atrapan
+               el Tab dentro de la hoja y devuelven el foco a quien los abrió. */
+            function bindModalA11y(sheet, close) {
+                sheet.setAttribute('role', 'dialog');
+                sheet.setAttribute('aria-modal', 'true');
+                const title = sheet.querySelector('.mTitle');
+                if (title) {
+                    title.id = title.id || 'mTitle' + (++modalSeq);
+                    sheet.setAttribute('aria-labelledby', title.id);
+                }
+                sheet.tabIndex = -1;
+                const previous = document.activeElement;
+                const focusables = () => [...sheet.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+                    .filter(el => !el.disabled && el.getClientRects().length);
+                const onKey = event => {
+                    if (event.key !== 'Tab') return;
+                    const list = focusables();
+                    if (!list.length) { event.preventDefault(); sheet.focus(); return; }
+                    const first = list[0], last = list[list.length - 1];
+                    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+                    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+                };
+                document.addEventListener('keydown', onKey);
+                requestAnimationFrame(() => {
+                    const target = sheet.querySelector('input, textarea') || focusables()[0] || sheet;
+                    if (target.isConnected) target.focus();
+                });
+                return value => {
+                    document.removeEventListener('keydown', onKey);
+                    if (previous && previous.isConnected && previous.focus) { try { previous.focus(); } catch { } }
+                    close(value);
+                };
+            }
 
             /* ---------- Stickers (Giphy vía /giphy/search: la clave vive en el servidor) ---------- */
             // Allowlist de hosts para cargar stickers. El remitente de un
@@ -12468,7 +12672,7 @@
                 const query = document.getElementById('stickerSearch').value.trim().toLowerCase();
                 const coincide = url => !query || url.toLowerCase().includes(query);
                 const createTile = '<button class="stickerCreateTile" type="button" aria-label="Crear stricker" title="Crear stricker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.3-.9L19 8.4a2.1 2.1 0 0 0-3-3L5.3 16.1 4 20Z"></path><path d="M14 20h6"></path></svg><span>Crear</span></button>';
-                const tileHTML = (url, addedOrder) => `<span class="favWrap" data-added-order="${addedOrder}">${stickerImgHTML(url, '', '', ` data-url="${escapeHtml(url)}" loading="lazy" title="Opciones del sticker" onerror="this.parentElement.remove()"`)}</span>`;
+                const tileHTML = (url, addedOrder) => `<span class="favWrap" data-added-order="${addedOrder}">${stickerImgHTML(url, '', '', ` data-url="${escapeHtml(url)}" loading="lazy" title="Opciones del stricker" onerror="this.parentElement.remove()"`)}</span>`;
                 /* Sección superior (5×5): los strickers MÁS USADOS según sus
                    puntos (contador de envíos por URL). Son 24 huecos porque la
                    primera casilla la ocupa «Crear» y la grilla cierra exacta
@@ -12489,7 +12693,7 @@
                     `<div class="stickerSectionGrid">` +
                     (favoritos.length
                         ? favoritos.map((url, index) => tileHTML(url, favoritos.length - index)).join('')
-                        : `<div class="sub" style="padding:12px;grid-column:1/-1">${query ? 'No hay favoritos que coincidan con la búsqueda.' : 'Sin favoritos todavía: mantén presionado un sticker en el chat y elige Favorito.'}</div>`) +
+                        : `<div class="sub" style="padding:12px;grid-column:1/-1">${query ? 'No hay favoritos que coincidan con la búsqueda.' : 'Sin favoritos todavía: mantén presionado un stricker en el chat y elige Favorito.'}</div>`) +
                     `</div>`;
                 box.querySelector('.stickerCreateTile').onclick = openStickerCreator;
                 box.querySelectorAll('img').forEach(image => image.onclick = event => {
@@ -13551,6 +13755,22 @@
                 }
                 connectWS();
             }
+            /* La caída de la señalización se muestra, no se disimula. */
+            function setConnectionState(connected) {
+                const chip = document.getElementById('connChip');
+                if (chip) chip.hidden = !!connected;
+            }
+            /* Si el servidor no responde, no es que la sesión haya muerto:
+               se conserva la pantalla y se ofrece reintentar. */
+            function mostrarSinConexion() {
+                if (document.getElementById('offlineGate')) return;
+                const gate = document.createElement('div');
+                gate.id = 'offlineGate';
+                gate.setAttribute('role', 'alert');
+                gate.innerHTML = '<div class="offlineBox"><b>Sin conexión con el servidor</b><span>Comprueba tu red o que Zlapy siga encendido. Tus chats volverán en cuanto reconecte.</span><button type="button">Reintentar</button></div>';
+                gate.querySelector('button').onclick = () => location.reload();
+                document.body.appendChild(gate);
+            }
             function connectWS() {
                 clearTimeout(wsReconnectTimer); // cancelar una reconexión ya programada
                 if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
@@ -13561,6 +13781,7 @@
                 socket.onopen = () => {
                     if (ws !== socket) return;
                     clearTimeout(connectGuard);
+                    setConnectionState(true);
                     if (call) {
                         call.wsLostAt = 0;
                         /* WebRTC puede seguir vivo aunque Android haya dormido
@@ -13591,6 +13812,7 @@
                 socket.onclose = () => {
                     if (ws !== socket) return;
                     ws = null;
+                    setConnectionState(false);
                     clearInterval(wsHeartbeatTimer);
                     clearTimeout(wsStableTimer);
                     if (call && (call.state === 'calling' || call.state === 'ringing')) { stopCallLocal(); toast('La llamada se canceló: se perdió la conexión.'); return; }
@@ -16798,13 +17020,37 @@
                     addSystemEvent(target, r.blocked ? 'Has bloqueado a ' + target + '.' : 'Has desbloqueado a ' + target + '.');
                 }
             }
-            function toast(text) {
-                const t = document.createElement('div');
-                t.id = 'toast';
-                t.textContent = text;
-                Object.assign(t.style, { position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', background: '#233138', color: '#e9edef', padding: '12px 18px', borderRadius: '10px', zIndex: '120', fontSize: '14px', maxWidth: '90vw', boxShadow: '0 4px 18px #0008' });
-                document.body.appendChild(t);
-                setTimeout(() => t.remove(), 4200);
+            function toastHost() {
+                let host = document.getElementById('toastHost');
+                if (!host) {
+                    host = document.createElement('div');
+                    host.id = 'toastHost';
+                    host.setAttribute('role', 'status');
+                    host.setAttribute('aria-live', 'polite');
+                    host.setAttribute('aria-relevant', 'additions');
+                    document.body.appendChild(host);
+                }
+                return host;
+            }
+            /* Un aviso no tapa a otro ni se pierde: se apilan (máx. 3), se
+               cierran al toque y los lectores de pantalla los anuncian. */
+            function toast(text, kind = 'info') {
+                const message = String(text == null ? '' : text).trim();
+                if (!message) return;
+                const host = toastHost();
+                const last = host.lastElementChild;
+                if (last && last.dataset.message === message) return;
+                const item = document.createElement('div');
+                item.className = 'toastItem ' + kind;
+                item.dataset.message = message;
+                item.textContent = message;
+                item.onclick = () => item.remove();
+                host.appendChild(item);
+                while (host.children.length > 3) host.firstElementChild.remove();
+                setTimeout(() => {
+                    item.classList.add('leaving');
+                    setTimeout(() => item.remove(), 180);
+                }, 4200);
             }
             function debugToast(text) {
                 if (me && userSetting('debug_toasts', '0', 'zlapy_debug_toasts_' + me.username) === '1') toast(text);
@@ -21804,9 +22050,9 @@
                     storyStickerDisplaySequence = 0;
                     storyStickerHasMore = true;
                     storyStickerUrls.clear();
-                    if (grid) grid.innerHTML = '<div class="sub" data-sticker-empty>Buscando stickers…</div>';
+                    if (grid) grid.innerHTML = '<div class="sub" data-sticker-empty>Buscando strickers…</div>';
                 } else if (grid && !grid.querySelector('[data-sticker-loading]')) {
-                    grid.insertAdjacentHTML('beforeend', '<div class="sub" data-sticker-loading>Cargando más stickers…</div>');
+                    grid.insertAdjacentHTML('beforeend', '<div class="sub" data-sticker-loading>Cargando más strickers…</div>');
                 }
                 storyStickerLoading = true;
                 try {
@@ -21826,7 +22072,7 @@
                     storyStickerHasMore = items.length > 0 && (Number.isFinite(total) && total > 0
                         ? storyStickerOffset < total
                         : items.length >= limit);
-                    renderStoryStickerOptions(stickers, 'No se encontraron stickers.', append);
+                    renderStoryStickerOptions(stickers, 'No se encontraron strickers.', append);
                 } catch (error) {
                     if (version !== storyStickerLoadVersion) return;
                     console.error('[stories] No se pudieron cargar stickers para reaccionar:', error);
@@ -21838,7 +22084,7 @@
                         retry.dataset.stickerRetry = '1';
                         retry.onclick = () => { retry.remove(); loadStoryStickerOptions(storyStickerQuery, true); };
                         grid?.appendChild(retry);
-                    } else renderStoryStickerOptions([], 'No se pudieron cargar los stickers. Inténtalo de nuevo.');
+                    } else renderStoryStickerOptions([], 'No se pudieron cargar los strickers. Inténtalo de nuevo.');
                 } finally {
                     if (version === storyStickerLoadVersion) {
                         storyStickerLoading = false;
@@ -21872,7 +22118,7 @@
                     storyStickerLoading = false;
                     storyStickerDisplaySequence = 0;
                     storyStickerUrls.clear();
-                    renderStoryStickerOptions(sortStickersByUsage(stickerFavs().reverse()), 'No tienes stickers favoritos.');
+                    renderStoryStickerOptions(sortStickersByUsage(stickerFavs().reverse()), 'No tienes strickers favoritos.');
                 }
                 else loadStoryStickerOptions(searchInput.value);
             }
@@ -24163,7 +24409,7 @@
                 const tile = (title, detail, bytes) => `<div class="ldTile"><b>${title}</b><span>${detail}</span><i>${ZL.formatBytes(bytes)}</i></div>`;
                 const ram = report.ram;
                 const ramDetalle = ram.total
-                    ? [ram.images && ram.images + ' fotos', ram.videos && ram.videos + ' vídeos', ram.audios && ram.audios + ' audios', ram.files && ram.files + ' archivos', ram.stickers && ram.stickers + ' stickers'].filter(Boolean).join(' · ') + ' (se sueltan al recargar)'
+                    ? [ram.images && ram.images + ' fotos', ram.videos && ram.videos + ' vídeos', ram.audios && ram.audios + ' audios', ram.files && ram.files + ' archivos', ram.stickers && ram.stickers + ' strickers'].filter(Boolean).join(' · ') + ' (se sueltan al recargar)'
                     : 'nada en esta pestaña';
                 const tiles = document.getElementById('ldTiles');
                 if (tiles) tiles.innerHTML =
@@ -24694,7 +24940,7 @@
                 } catch (error) {
                     if (run !== mediaTestRun) return;
                     stopMediaTests();
-                    debugToast('Sin acceso al micrófono');
+                    toast(callMediaErrorMessage(error, false), 'error');
                 }
             }
             async function testCam() {
@@ -24718,7 +24964,7 @@
                 } catch (error) {
                     if (run !== mediaTestRun) return;
                     stopMediaTests();
-                    debugToast('Sin acceso a la cámara');
+                    toast(callMediaErrorMessage(error, true), 'error');
                 }
             }
             async function deleteAccount() {
@@ -27107,6 +27353,15 @@
             });
 
             window.addEventListener('load', () => {
+                /* Atajo de escritorio: Ctrl/Cmd+K lleva al buscador de chats. */
+                document.addEventListener('keydown', event => {
+                    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+                    const search = document.getElementById('searchBox');
+                    if (!search) return;
+                    event.preventDefault();
+                    search.focus();
+                    search.select();
+                });
                 const L = document.getElementById('storyNavL'), R = document.getElementById('storyNavR');
                 if (L) L.onclick = () => storyNav(-1);
                 if (R) R.onclick = () => storyNav(1);
@@ -27282,6 +27537,9 @@
                     }, 900);
                 }).catch(error => {
                     console.error('[auth] Could not restore session:', error);
+                    const networkFailure = !navigator.onLine ||
+                        /fetch|network|load failed|timeout/i.test(String(error && error.message || ''));
+                    if (networkFailure) { mostrarSinConexion(); return; }
                     location.replace('/login.html');
                 });
                 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(error => console.error('[service worker] No se pudo actualizar:', error));
@@ -27443,7 +27701,7 @@
                     stroke-width="1.8"></rect>
                 <path d="M15 11l6-3.5v9L15 13z"></path>
             </svg></button>
-        <button id="banHang" onclick="event.stopPropagation();endCall('hangup')"><svg viewBox="0 0 24 24">
+        <button id="banHang" onclick="event.stopPropagation();endCall('hangup')" aria-label="Colgar llamada"><svg viewBox="0 0 24 24">
                 <path d="M6 3h3l2 5-2.5 1.5a11 11 0 006 6L16 13l5 2v3a2 2 0 01-2.2 2A16 16 0 014 5.2 2 2 0 016 3z">
                 </path>
             </svg></button>

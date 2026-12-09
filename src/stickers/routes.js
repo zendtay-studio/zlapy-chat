@@ -118,7 +118,7 @@ function stickerTags(value) {
 }
 
 function getStickerDiscover(req, res, url) {
-    if (rejectRateLimited(res, giphyLimiter, req.authUser.id, 30, 'búsquedas de stickers por minuto')) return;
+    if (rejectRateLimited(res, giphyLimiter, req.authUser.id, 30, 'búsquedas de strickers por minuto')) return;
     const limitParam = url.searchParams.get('limit') || '24';
     const offsetParam = url.searchParams.get('offset') || '0';
     if (!/^\d{1,3}$/.test(limitParam) || !/^\d{1,6}$/.test(offsetParam))
@@ -211,7 +211,7 @@ async function getGiphySearch(req, res, url, data, actor) {
     // cuota del operador.
     const giphyUser = sessionUser(req);
     if (!giphyUser) return json(res, 401, { error: 'authentication required' });
-    if (rejectRateLimited(res, giphyLimiter, giphyUser.id, 30, 'búsquedas de stickers por minuto')) return;
+    if (rejectRateLimited(res, giphyLimiter, giphyUser.id, 30, 'búsquedas de strickers por minuto')) return;
     if (!GIPHY_API_KEY) return json(res, 503, { error: 'Strickers de Giphy no configurados.' });
     const offset = url.searchParams.get('offset');
     const limit = url.searchParams.get('limit');
@@ -273,7 +273,7 @@ function getLegacyDefaultSticker(req, res, url) {
 }
 
 function postCreateSticker(req, res, url, data) {
-    if (rejectRateLimited(res, stickerCreateLimiter, req.authUser.id, 10, 'stickers creados por minuto')) return;
+    if (rejectRateLimited(res, stickerCreateLimiter, req.authUser.id, 10, 'strickers creados por minuto')) return;
     const parsed = parseStickerUpload(data.data);
     if (!parsed) return json(res, 400, { error: 'El stricker debe ser WebP o GIF, cuadrado de hasta 512 × 512 y no superar 8 MB.' });
     const hash = crypto.createHash('sha256').update(parsed.bytes).digest('hex');

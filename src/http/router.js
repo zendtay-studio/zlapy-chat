@@ -293,12 +293,12 @@ const handleGroupMessage = (req, res, g, id, isAdmin, actor, data) => {
         const gallery = source.gallery === undefined ? [] : validateGallery(req.authUser, source.gallery, blobAvailableTo);
         if (source.gallery !== undefined && (!gallery || kind !== 'image')) return json(res, 400, { error: 'Galería inválida.' });
         if (['image', 'video', 'audio', 'file'].includes(kind) && !source.hash && !gallery.length) return json(res, 400, { error: 'Falta hash.' });
-        if (kind === 'sticker' && !validStickerData(source.data)) return json(res, 400, { error: 'Sticker inválido.' });
+        if (kind === 'sticker' && !validStickerData(source.data)) return json(res, 400, { error: 'Stricker inválido.' });
         const stickerBlobHash = kind === 'sticker' ? localStickerHash(source.data) : '';
         if (stickerBlobHash &&
             ((typeof source.hash === 'string' && source.hash.toLowerCase() !== stickerBlobHash) ||
                 !blobAvailableTo(req.authUser, stickerBlobHash)))
-            return json(res, 400, { error: 'Sticker no disponible.' });
+            return json(res, 400, { error: 'Stricker no disponible.' });
         if (kind === 'contact') {
             const contact = normalizeContactData(source.data, name => resolveAccount(name, req.authUser));
             if (!contact) return json(res, 400, { error: 'Contacto inválido.' });

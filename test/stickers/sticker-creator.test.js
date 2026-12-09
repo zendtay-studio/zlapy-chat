@@ -143,7 +143,7 @@ test('creates private stickers, publishes tagged stickers voluntarily, and share
         assert.match(indexHtml, /stickers\.unshift\(\.\.\.savedFaces\)/);
         assert.match(indexHtml, /stkTab\('favs'\);\s+toast\(result\.published/);
         assert.match(indexHtml, /fetch\('\/stickers\/discover\?tags=bbot&limit=48'\)/);
-        assert.match(indexHtml, /id="stkSourceBbot"[^>]*aria-label="Stickers de caras bbot"/);
+        assert.match(indexHtml, /id="stkSourceBbot"[^>]*aria-label="Strickers de caras bbot"/);
         assert.match(indexHtml, /className = 'stickerCreateTile bbotStickerCreateTile'/);
         assert.match(indexHtml, /createTile\.onclick = \(\) => openStickerCreator\(null, 'idle', \{\}, false\)/);
         assert.match(indexHtml, /tile\.onclick = \(\) => sendSticker\(sticker\.sticker\)/);
@@ -243,7 +243,7 @@ test('creates private stickers, publishes tagged stickers voluntarily, and share
         assert.match(editorScript, /waitForParentFavoriteSync\(result\.hash\)/);
         assert.match(editorScript, /zlapy-sticker-save-error/);
         assert.match(editorScript, /output === BBOT_EDITOR_CANCELLED/);
-        assert.match(editorScript, /La exportación terminó sin entregar un sticker/);
+        assert.match(editorScript, /La exportación terminó sin entregar un stricker/);
         assert.match(editorScript, /openBbotEditor\(expression, initialSettings,\s*output => saveStickerFile/);
         assert.match(editorScript, /await onSave\(\{/);
         assert.match(editorScript, /encoder\.frameContext\.clearRect\(0, 0, BBOT_SIZE, BBOT_SIZE\)/);

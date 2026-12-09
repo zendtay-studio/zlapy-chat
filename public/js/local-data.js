@@ -42,7 +42,7 @@
         { id: 'interfaz', label: 'Tamaños de paneles', hint: 'Ancho de la barra lateral y de los paneles' },
         { id: 'cuentas', label: 'Cuentas enlazadas', hint: 'El cambio rápido de cuentas pedirá la contraseña otra vez' },
         { id: 'avisos', label: 'Sonidos y avisos', hint: 'Sonidos de la app y avisos de inicio de sesión' },
-        { id: 'stickers', label: 'Stickers favoritos', hint: 'Caras guardadas como favoritas' },
+        { id: 'stickers', label: 'Strickers favoritos', hint: 'Caras guardadas como favoritas' },
         { id: 'historias', label: 'Historias vistas', hint: 'Qué historias ya has visto' },
         { id: 'depurar', label: 'Depuración', hint: 'Avisos técnicos y registros' },
         { id: 'otros', label: 'Otros datos', hint: 'Llaves que esta versión no reconoce' }

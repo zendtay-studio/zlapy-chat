@@ -1038,7 +1038,7 @@
                 }
             }));
             if (!hasAnimatedPixels)
-                throw new Error('La cara no produjo fotogramas distintos; no se guardó un sticker estático.');
+                throw new Error('La cara no produjo fotogramas distintos; no se guardó un stricker estático.');
             onProgress(98, 'Finalizando cara');
             const bytes = global.AnimatedWebP.mux(frames, outputSize, outputSize, 0);
             if (bytes.length > MAX_OUTPUT_BYTES)
@@ -1893,7 +1893,7 @@
                         output => saveStickerFile(output.file, output, sendAfterCreate, output.bbot, output.onProgress));
                 if (output === BBOT_EDITOR_CANCELLED) return;
                 if (autoCreate && !output)
-                    throw new Error('La exportación terminó sin entregar un sticker; no se envió al servidor.');
+                    throw new Error('La exportación terminó sin entregar un stricker; no se envió al servidor.');
                 if (autoCreate)
                     await saveStickerFile(output.file, output, sendAfterCreate, output.bbot,
                         (percentage, phase) => { busy.textContent = `${phase}… ${percentage}%`; });

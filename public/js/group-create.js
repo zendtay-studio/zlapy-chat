@@ -15,7 +15,7 @@
         ['video', 'Videos'],
         ['audio', 'Audio y notas de voz'],
         ['file', 'Archivos'],
-        ['sticker', 'Stickers'],
+        ['sticker', 'Strickers'],
         ['contact', 'Contactos'],
         ['poll', 'Encuestas']
     ];

@@ -348,7 +348,7 @@ function postSend(req, res, url, data, actor) {
     if (typeof data.data === 'string' && data.data.length > CONFIG.maxMessageDataChars)
         return json(res, 413, { error: 'Contenido demasiado grande.' });
     if (data.kind === 'sticker' && !validStickerData(data.data))
-        return json(res, 400, { error: 'Sticker inválido.' });
+        return json(res, 400, { error: 'Stricker inválido.' });
     // El DM aplica las MISMAS reglas de contenido que el grupo:
     // tipo dentro de la allowlist y hash obligatorio para los
     // medios, para que no entre media inline de cualquier MIME.
@@ -383,7 +383,7 @@ function postSend(req, res, url, data, actor) {
     const stickerBlobHash = data.kind === 'sticker' ? localStickerHash(messageData) : '';
     if (stickerBlobHash) {
         if ((messageHash && messageHash !== stickerBlobHash) || !blobAvailableTo(sender, stickerBlobHash))
-            return json(res, 400, { error: 'Sticker no disponible.' });
+            return json(res, 400, { error: 'Stricker no disponible.' });
         messageHash = stickerBlobHash;
     }
     if (messageHash) {

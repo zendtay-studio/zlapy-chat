@@ -28,7 +28,7 @@
             <h1 id="loginTitle" style="font-size: 40px; font-weight: 600"> Zlapy</h1>
             <p id="loginSubtitle"></p>
         </div>
-        <form id="newAccount">
+        <form id="newAccount" novalidate>
             <div class="authAvatarBlock" id="authAvatarBlock" hidden>
                 <div class="authAvatarWrap">
                     <div class="authAvatar" id="authAvatar" role="button" tabindex="0" aria-label="Elegir foto de perfil">
@@ -201,23 +201,32 @@
       }
 
       async function start() {
-        const name = document.getElementById('uname').value.trim();
-        const password = document.getElementById('authPassword').value;
+        const usuario = document.getElementById('uname');
+        const clave = document.getElementById('authPassword');
+        const repetir = document.getElementById('authPasswordConfirm');
+        const name = usuario.value.trim();
+        const password = clave.value;
         const displayName = document.getElementById('authDisplayName').value.trim();
         const error = document.getElementById('authError');
-        if (authMode === 'register' && password !== document.getElementById('authPasswordConfirm').value) {
-          error.textContent = 'Las contraseñas no coinciden.';
+        const mode = authMode;
+        const fallo = (mensaje, campo) => {
+          error.textContent = mensaje;
           error.style.display = 'block';
-          return;
-        }
+          if (campo) { campo.setAttribute('aria-invalid', 'true'); campo.focus(); }
+        };
+        if (!name) return fallo('Escribe tu usuario.', usuario);
+        if (!password) return fallo('Escribe tu contraseña.', clave);
+        if (mode === 'register' && password.length < 8) return fallo('La contraseña necesita al menos 8 caracteres.', clave);
+        if (mode === 'register' && password !== repetir.value) return fallo('Las contraseñas no coinciden.', repetir);
         const button = document.getElementById('authSubmit');
         button.disabled = true;
+        button.textContent = mode === 'register' ? 'Creando cuenta…' : 'Entrando…';
         error.style.display = 'none';
         try {
-          const response = await fetch('/auth/' + authMode, {
+          const response = await fetch('/auth/' + mode, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(authMode === 'register'
+            body: JSON.stringify(mode === 'register'
               ? { username: name, password, name: displayName }
               : { username: name, password })
           });
@@ -225,7 +234,7 @@
           if (!response.ok) throw new Error(result.error || 'No se pudo autenticar.');
           /* La foto no cabe en /auth/register (su cuerpo está limitado a
              8 KiB): se guarda después, ya con la sesión de la cuenta creada. */
-          if (authMode === 'register' && pendingAvatar) {
+          if (mode === 'register' && pendingAvatar) {
             try {
               const profile = await fetch('/profile', {
                 method: 'POST',
@@ -243,6 +252,7 @@
           error.style.display = 'block';
         } finally {
           button.disabled = false;
+          button.textContent = authMode === 'register' ? 'Crear cuenta' : 'Iniciar sesión';
         }
       }
 
@@ -324,6 +334,15 @@
       document.getElementById('authDisplayName').addEventListener('input', () => {
         refreshInitial();
       });
+      /* Al corregir un campo, su marca de error y el aviso desaparecen: el
+         usuario ve que el cambio sí surtió efecto. */
+      for (const id of ['uname', 'authPassword', 'authPasswordConfirm']) {
+        document.getElementById(id).addEventListener('input', event => {
+          event.currentTarget.removeAttribute('aria-invalid');
+          const error = document.getElementById('authError');
+          if (error) error.style.display = 'none';
+        });
+      }
 
       document.getElementById('btnNewAccount').addEventListener('click', showNewAccount);
       document.getElementById('newAccount').addEventListener('submit', event => { event.preventDefault(); start(); });
