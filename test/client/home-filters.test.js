@@ -29,6 +29,19 @@ test('los accesos generales se ocultan cuando hay un filtro activo', () => {
     assert.match(INDEX, /contactsFilter === 'all' \? renderCallRows\(\) : ''/);
 });
 
+test('la cabecera presenta Chats, el resumen y el acceso a Ajustes', () => {
+    assert.match(INDEX, /<h1>Chats<\/h1>/);
+    assert.match(INDEX, /id="chatsSub"/);
+    assert.match(INDEX, /onclick="openSettings\(\)"/);
+    assert.match(INDEX, /id="meName" class="visuallyHidden"/);
+    assert.match(INDEX, /chatsSub\.textContent/);
+    assert.match(INDEX, /conversación\$\{unreadChats === 1 \? '' : 'es'\} sin leer/);
+});
+
+test('las filas del inicio mantienen la densidad de la demo', () => {
+    assert.match(INDEX, /#contacts \.contact-list-row\s*\{[^}]*min-height:\s*68px/s);
+});
+
 test('el chip activo se marca y la lista vuelve arriba', () => {
     assert.match(INDEX, /setAttribute\('aria-pressed', String\(other === button\)\)/);
     assert.match(INDEX, /box\.scrollTop = 0/);

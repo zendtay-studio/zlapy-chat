@@ -1915,8 +1915,7 @@
         }
 
         .groupInvite .avatar.groupGrid {
-            aspect-ratio: 1;
-            border-radius: 14px
+            aspect-ratio: 1
         }
 
         .bubble .groupInvite .avatar.groupGrid img {
@@ -11652,6 +11651,59 @@
             text-align: center
         }
 
+        .topbarCopy {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1px
+        }
+
+        .topbarCopy h1 {
+            margin: 0;
+            overflow: hidden;
+            font-size: 20px;
+            font-weight: 650;
+            letter-spacing: -.3px;
+            line-height: 1.15;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .topbarCopy p {
+            margin: 0;
+            overflow: hidden;
+            color: var(--muted);
+            font-size: 11.5px;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .visuallyHidden {
+            position: absolute !important;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+            border: 0
+        }
+
+        /* Filas más densas, como la demo: menos aire entre chats y los
+           iconos de estado en una columna corta. */
+        #contacts .contact-list-row {
+            min-height: 68px;
+            padding-top: 8px;
+            padding-bottom: 8px
+        }
+
+        #contacts .contactAside {
+            justify-content: center;
+            gap: 3px
+        }
+
         /* Foco visible para TODO lo interactivo; :where() no pisa estilos concretos. */
         :where(button, a, input, select, textarea, [tabindex]):focus-visible {
             outline: 2px solid var(--accent-readable);
@@ -11682,7 +11734,11 @@
     <div id="sidebar">
         <div class="topbar">
             <div id="myAvatar" onclick="openProfile()"></div>
-            <b id="meName"></b>
+            <div class="topbarCopy">
+                <h1>Chats</h1>
+                <p id="chatsSub">Tus conversaciones</p>
+            </div>
+            <b id="meName" class="visuallyHidden"></b>
             <span class="connChip" id="connChip" hidden>Reconectando…</span>
             <button class="btn requestsBtn" type="button" onclick="openContactRequests()" style="display:none"
                 title="Solicitudes" aria-label="Solicitudes">
@@ -11692,6 +11748,13 @@
                     </path>
                 </svg>
                 <span class="requestsBadge" id="requestsBadge" style="display:none">0</span>
+            </button>
+            <button class="btn" type="button" onclick="openSettings()" aria-label="Ajustes" title="Ajustes">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1l-.1-.1a1.7 1.7 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"></path>
+                </svg>
             </button>
         </div>
         <div class="search" style="display:flex;gap:8px;align-items:center">
@@ -16903,6 +16966,16 @@
   </div>` : ''}
 ` : '';
 
+                const chatsSub = document.getElementById('chatsSub');
+                if (chatsSub) {
+                    const unreadChats =
+                        contacts.filter(contact => contactUnreadCount(dmPrefKey(contact.username)) > 0).length +
+                        groups.filter(group => contactUnreadCount(groupPrefKey(group.id)) > 0).length +
+                        (contactUnreadCount('saved') > 0 ? 1 : 0);
+                    chatsSub.textContent = unreadChats
+                        ? `${unreadChats} conversación${unreadChats === 1 ? '' : 'es'} sin leer`
+                        : 'Todo al día';
+                }
                 const initialRender = box.dataset.hasRendered !== 'true';
                 box.classList.toggle('initialContactRender', initialRender);
                 const filterEmpty = contactsFilter !== 'all' && !mixedRows
@@ -18304,7 +18377,7 @@
                 const invDesc = String(descFuente || '').trim();
                 const invChars = Array.from(invDesc);
                 const invCorta = invChars.slice(0, 180).join('') + (invChars.length > 180 ? '…' : '');
-                return `<div class="groupInvite"><div class="avatar groupGrid" style="width:64px;height:64px;border-radius:14px">${groupAvHTML({ avatar: avatarFuente, members: (vivo ? vivo.members : inv.members) || [] })}</div>
+                return `<div class="groupInvite"><div class="avatar groupGrid" style="width:64px;height:64px">${groupAvHTML({ avatar: avatarFuente, members: (vivo ? vivo.members : inv.members) || [] })}</div>
     <div class="giMeta"><b>${escapeHtml(nombre)}</b>
     <span class="sub">${invCorta ? decorateMarkdownInline(invCorta) : escapeHtml('Sin descripción')}</span>
     <span class="sub">${miembros} miembros · ${visibilidad === 'public' ? 'Público' : 'Privado'}</span></div>
