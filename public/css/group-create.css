@@ -173,34 +173,61 @@
             white-space: nowrap
         }
 
-        .create-btn {
-            min-width: 58px;
-            height: 40px;
-            flex: none;
-            padding: 0 10px;
-            border: 0;
-            border-radius: 10px;
-            background: transparent;
-            color: var(--accent-readable);
-            font-size: 14.5px;
-            font-weight: 650;
-            letter-spacing: .1px;
+        /* Acción única flotante con ✓, como el «+» del índice. */
+        .fab {
+            position: fixed;
+            right: 16px;
+            bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+            z-index: 20;
+            width: 56px;
+            height: 56px;
+            display: grid;
+            place-items: center;
+            border: 1px solid color-mix(in srgb, var(--accent-ink) 18%, transparent);
+            border-radius: 50%;
+            background: var(--accent);
+            color: var(--accent-ink);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
             cursor: pointer;
-            transition: color .16s ease, background-color .16s ease, opacity .16s ease
+            transition: transform .12s ease, filter .16s ease, opacity .16s ease
         }
 
-        .create-btn:hover:not(:disabled) {
-            background: color-mix(in srgb, var(--accent) 10%, transparent);
-            color: var(--accent-readable)
+        .fab svg {
+            width: 26px;
+            height: 26px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2.4;
+            stroke-linecap: round;
+            stroke-linejoin: round
         }
 
-        .create-btn:active:not(:disabled) {
-            transform: scale(.97)
+        .fab:hover:not(:disabled) {
+            filter: brightness(1.14)
         }
 
-        .create-btn:disabled {
-            color: #5b6b73;
+        .fab:active:not(:disabled) {
+            transform: scale(.94)
+        }
+
+        .fab:disabled {
+            opacity: .45;
             cursor: default
+        }
+
+        .field-error {
+            display: block;
+            color: #ff8a80;
+            font-size: 12px;
+            line-height: 1.3
+        }
+
+        .field-error:empty {
+            display: none
+        }
+
+        [aria-invalid="true"] {
+            border-color: #ff8a80 !important
         }
 
         .content {
@@ -210,7 +237,9 @@
             overflow-y: auto;
             overscroll-behavior: contain;
             scrollbar-width: none;
-            -webkit-overflow-scrolling: touch
+            -webkit-overflow-scrolling: touch;
+            /* Hueco para que el FAB no tape el último control. */
+            padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px))
         }
 
         .identity {

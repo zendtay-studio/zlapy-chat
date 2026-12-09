@@ -58,6 +58,8 @@
         advNote: $('advNote'),
         name: $('groupName'),
         nameCount: $('nameCount'),
+        nameError: $('nameError'),
+        idError: $('idError'),
         desc: $('groupDesc'),
         customId: $('groupCustomId'),
         customIdDetails: $('customIdDetails'),
@@ -149,9 +151,13 @@
         toastTimer = window.setTimeout(() => refs.toast.classList.remove('show'), 3400);
     }
 
-    function canCreate() {
-        if (editMode) return Boolean(refs.name.value.trim()) && state.ready && !state.loadError && state.canEditGroup;
-        return Boolean(refs.name.value.trim()) && state.selected.length > 0 && state.ready && !state.loadError;
+    /* Error junto al campo (y aria-invalid para lectores de pantalla): el
+       toast general se pierde cuando el formulario es largo. */
+    function setFieldError(element, field, message) {
+        if (element) element.textContent = message || '';
+        if (!field) return;
+        if (message) field.setAttribute('aria-invalid', 'true');
+        else field.removeAttribute('aria-invalid');
     }
 
     function updateSummary() {
@@ -162,10 +168,13 @@
         refs.memberCount.classList.toggle('is-empty', count === 0);
         refs.memberCount.setAttribute('aria-label', `${count} participante${count === 1 ? '' : 's'} seleccionado${count === 1 ? '' : 's'}`);
         refs.nameCount.textContent = `${refs.name.value.length}/40`;
-        refs.createBtn.disabled = state.busy || !canCreate();
-        refs.createBtn.textContent = state.busy
-            ? (editMode ? 'Guardando…' : 'Creando…')
-            : (editMode ? 'Guardar' : 'Crear');
+        /* El FAB solo se bloquea mientras se envía: si faltan datos, al
+           pulsarlo se explica QUÉ falta en vez de no hacer nada. */
+        refs.createBtn.disabled = state.busy;
+        refs.createBtn.setAttribute('aria-busy', String(state.busy));
+        const createLabel = editMode ? 'Guardar cambios' : 'Crear grupo';
+        refs.createBtn.setAttribute('aria-label', createLabel);
+        refs.createBtn.title = createLabel;
 
         if (editMode) {
             if (state.loadError) refs.appbarSub.textContent = 'No se pudo cargar el grupo';
@@ -306,6 +315,9 @@
        al cargar un grupo y al arrancar la página. */
     function updateFields() {
         refs.nameCount.textContent = `${refs.name.value.length}/40`;
+        /* Al corregir, el error del campo deja de aplicar. */
+        setFieldError(refs.nameError, refs.name, '');
+        setFieldError(refs.idError, refs.customId, '');
         syncDescription();
         syncCustomId();
         const grow = window.ZlapyAutoGrow;
@@ -453,17 +465,28 @@
     }
 
     async function submitGroup() {
-        if (state.busy || !canCreate()) return;
+        if (state.busy) return;
 
         const name = refs.name.value.trim();
+        setFieldError(refs.nameError, refs.name, name ? '' : 'Pon un nombre para el grupo.');
         if (!name) {
-            showToast('Pon un nombre para el grupo.');
             refs.name.focus();
+            refs.name.scrollIntoView({ block: 'center', behavior: 'smooth' });
             return;
         }
         if (!editMode && !state.selected.length) {
             showToast('Selecciona al menos un participante.');
             refs.search.focus();
+            refs.search.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            return;
+        }
+        const idApi = window.ZlapyGroupId;
+        const customId = refs.customId.value.trim();
+        if (customId && idApi && !idApi.idValida(customId)) {
+            setFieldError(refs.idError, refs.customId, idApi.problemaId(customId) || 'Revisa el ID personalizado.');
+            refs.customIdDetails.open = true;
+            refs.customId.focus();
+            refs.customId.scrollIntoView({ block: 'center', behavior: 'smooth' });
             return;
         }
 
@@ -745,7 +768,7 @@
            deja meter un salto de línea de verdad. */
         if (event.key === 'Enter') {
             event.preventDefault();
-            if (canCreate()) submitGroup();
+            submitGroup();
         }
     });
 
@@ -806,6 +829,15 @@
     });
 
     refs.createBtn.addEventListener('click', submitGroup);
+    /* Al desplegar ID personalizado o permisos, el contenido crece hacia
+       abajo: se trae la sección a la vista para no dejarla fuera de pantalla. */
+    for (const details of [refs.customIdDetails, refs.advanced]) {
+        if (!details) continue;
+        details.addEventListener('toggle', () => {
+            if (!details.open) return;
+            requestAnimationFrame(() => details.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+        });
+    }
     refs.closeBtn.addEventListener('click', goBack);
     refs.emptyRetry.addEventListener('click', boot);
 
