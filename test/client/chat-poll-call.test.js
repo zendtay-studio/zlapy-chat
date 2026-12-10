@@ -15,11 +15,9 @@ test('la encuesta muestra la barra de resultados de la demo', () => {
     assert.match(INDEX, /\.pollHeader \{\s*display: none\s*\}/);
 });
 
-test('toda llamada deja un aviso: perdida, rechazada, ocupada o contestada', () => {
-    assert.match(INDEX, /function callChip\(peer, label\)/);
-    assert.match(INDEX, /callChip\(call\.peer, 'Llamada perdida'\)/);
-    assert.match(INDEX, /callChip\(call\.peer, 'Llamada rechazada'\)/);
-    assert.match(INDEX, /callChip\(call\.peer, 'Llamada ocupada'\)/);
-    assert.match(INDEX, /Llamada \$\{c\.initiator \? 'saliente' : 'entrante'\} de /);
-    assert.match(INDEX, /callDurationChip\(call\);\s*stopCallLocal\(reason\)/);
+test('el historial de llamadas del servidor se muestra en el chat', () => {
+    assert.match(INDEX, /for \(const c of callLog\)/);
+    assert.match(INDEX, /c\.peer !== key/);
+    assert.match(INDEX, /id: 'calllog-' \+ c\.id/);
+    assert.match(INDEX, /c\.dir === 'out' \? 'saliente' : 'entrante'/);
 });

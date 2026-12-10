@@ -19490,7 +19490,21 @@
                «Ayer» solo al cruzar la medianoche. */
             function renderList(key) {
                 const real = conversationFor(key).messages;
-                return window.ZlapySystemLabels.buildRenderList(real, systemEvents.get(key) || []);
+                const eventos = [...(systemEvents.get(key) || [])];
+                /* Historial de llamadas del SERVIDOR: el mismo registro de la
+                   hoja de llamadas, como aviso dentro del chat. */
+                for (const c of callLog) {
+                    if (!c || c.peer !== key || !c.ts || !c.id) continue;
+                    if (!['ended', 'missed', 'rejected', 'cancelled', 'busy', 'blocked', 'denied'].includes(c.state)) continue;
+                    const hora = new Date(c.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const etiqueta = c.state === 'missed' || c.state === 'cancelled' ? 'Llamada perdida'
+                        : c.state === 'rejected' ? 'Llamada rechazada'
+                            : c.state === 'busy' ? 'Llamada ocupada'
+                                : c.state === 'blocked' || c.state === 'denied' ? 'Llamada no permitida'
+                                    : 'Llamada ' + (c.dir === 'out' ? 'saliente' : 'entrante') + (c.duration ? ' de ' + fmt(c.duration) : '');
+                    eventos.push({ id: 'calllog-' + c.id, kind: 'system', text: etiqueta + ' · ' + hora, ts: c.ts });
+                }
+                return window.ZlapySystemLabels.buildRenderList(real, eventos);
             }
             function systemBubble(m) {
                 /* `daySep` identifica los separadores de FECHA (los demás
@@ -26078,6 +26092,7 @@
                     const r = await fetch('/calls?username=' + encodeURIComponent(me.username)).then(r => r.json());
                     callLog = r.calls || [];
                     renderCalls();
+                    if (activeKind === 'dm' && active && document.body.classList.contains('chat-open')) renderConversation(active, true);
                 } catch { }
             }
             function renderCalls() {
@@ -26514,7 +26529,7 @@
             function rejectCall() {
                 if (!call) { document.getElementById('callRing').classList.remove('on'); return; }
                 send({ type: 'call-reject', to: call.peer, callId: call.id });
-                callChip(call.peer, 'Llamada rechazada');
+
                 stopCallLocal();
             }
             function onCallAccepted(m) {
@@ -26559,7 +26574,7 @@
                 if (!call || call.id !== m.callId) return;
                 clearTimeout(call.timeout);
                 document.getElementById('callState').textContent = 'Ocupado';
-                callChip(call.peer, 'Llamada ocupada');
+
                 send({ type: 'call-cancel', to: call.peer, callId: call.id });
                 setTimeout(() => stopCallLocal(), 1200);
             }
@@ -26580,20 +26595,20 @@
                 if (!call || call.id !== m.callId) return;
                 if (m.type === 'call-reject' || m.type === 'call-rejected') {
                     document.getElementById('callState').textContent = 'Rechazada';
-                    callChip(call.peer, 'Llamada rechazada');
+
                     setTimeout(() => stopCallLocal(), 900);
                 }
                 else if (m.type === 'call-cancelled') {
                     document.getElementById('callState').textContent = 'Sin respuesta';
-                    callChip(call.peer, 'Llamada perdida');
+
                     setTimeout(() => stopCallLocal(), 900);
                 }
                 else if (m.type === 'call-missed') {
-                    callChip(call.peer, 'Llamada perdida');
+
                     stopCallLocal();
                 }
                 else {
-                    callDurationChip(call);
+
                     stopCallLocal();
                 }
             }
@@ -27969,7 +27984,7 @@
             function endCall(reason) {
                 if (!call) return;
                 send({ type: 'call-end', to: call.peer, callId: call.id });
-                callDurationChip(call);
+
                 stopCallLocal(reason);
             }
             function stopCallLocal(note) {
