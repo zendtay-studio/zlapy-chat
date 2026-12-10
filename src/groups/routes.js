@@ -19,6 +19,7 @@ const { push, pushName } = require('../realtime/notify.js');
 const { validAvatar, validGroupCustomId } = require('../shared/validation.js');
 const { profiles } = require('../state.js');
 const { byName, resolveAccount, uniq } = require('../users/helpers.js');
+const { permite } = require('../users/privacy.js');
 
 const normalizeGroupSearch = value => String(value).normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
@@ -121,6 +122,11 @@ function postGroups(req, res, url, data, actor) {
     const memberAccounts = Array.isArray(members) ? members.map(m => resolveAccount(m, req.authUser)) : [];
     if (Array.isArray(members) && memberAccounts.some(m => !m || !req.authUser.contacts.has(m.id)))
         return json(res, 403, { error: 'Solo contactos.' });
+    /* Privacidad «quién puede añadirme a grupos» de cada invitado. */
+    for (const invitedAccount of memberAccounts) {
+        if (invitedAccount && !permite(profiles[invitedAccount.username], 'grupos', actor))
+            return json(res, 403, { error: 'La privacidad de ' + invitedAccount.username + ' no permite ser añadido a grupos.' });
+    }
     const nextContentPolicy = Object.fromEntries(Object.keys(groupPolicies).map(k => [k, 'all']));
     if (contentPolicy && typeof contentPolicy === 'object' && !Array.isArray(contentPolicy)) {
         for (const [kind, policy] of Object.entries(contentPolicy)) {

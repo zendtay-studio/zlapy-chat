@@ -76,7 +76,7 @@ Columnas de `user_chat_settings`:
 
 | Tabla | Clave y columnas esenciales | Relaciones y reglas |
 | --- | --- | --- |
-| `user_privacy` | PK `(user_id, feature)`; `mode` | `user_id → users.id` CASCADE. `feature`: `foto`, `nota`, `descripcion`, `historias`, `llamadas`, `mensajes`, `compartir`, `online`, `lecturas`, `usuario`. `mode`: `server`, `contacts`, `nobody`, `except`, `only`. |
+| `user_privacy` | PK `(user_id, feature)`; `mode` | `user_id → users.id` CASCADE. `feature`: `foto`, `nota`, `descripcion`, `historias`, `llamadas`, `mensajes`, `compartir`, `online`, `lecturas`, `usuario`, `grupos`. `mode`: `server`, `contacts`, `nobody`, `except`, `only`. |
 | `user_privacy_users` | PK `(user_id, feature, position)`; `target_id`, `target_name` | FK compuesta `(user_id, feature) → user_privacy` CASCADE; `target_id → users.id` CASCADE y puede ser NULL. El nombre queda como respaldo cuando no hay id resuelto. |
 | `user_muted_peers` | PK `(user_id, peer_name)`; `peer_id` | Ambas referencias a `users.id` son CASCADE; `peer_id` admite NULL y `peer_name` también puede identificar un grupo por su clave textual. |
 | `user_chat_prefs` | PK `(user_id, peer_key)`; `pinned_at`, `unread`, `archived`, `updated_at` | `user_id` CASCADE. `peer_key` es `dm:<usuario>`, `group:<gid>` o `saved`; no es FK. `unread` y `archived` usan 0/1; `pinned_at` guarda la marca temporal de fijado (0 si no está fijado). |
@@ -105,7 +105,7 @@ cuenta: contienen sus no leídos y el último payload presentable.
 | Presentación | `name`, `description`, `avatar_ref`; el avatar referencia un blob. |
 | Propiedad | `owner_id → users.id` ON DELETE SET NULL; la rutina de baja transfiere la propiedad cuando hay miembros supervivientes. |
 | Acceso | `visibility`: `public`/`private`; `join_policy`: `open`/`request`/`closed`; `invite_code` NOT NULL. |
-| Permisos | `write_policy`, `add_policy`, `edit_policy`, `mention_all_policy`, todos restringidos a `all`/`admins`. |
+| Permisos | `write_policy`, `add_policy`, `edit_policy`, `mention_all_policy`, todos restringidos a `all`/`admins`; `add_approval` (0/1) convierte `add_policy='all'` en el modo `request` que ve el cliente: cualquiera propone y un admin/modelador aprueba. |
 | Contenido | `content_policy` TEXT NOT NULL DEFAULT '{}', con la política serializada. |
 | Cifrado y alta | `keys_cipher` TEXT NULL; `created_at` INTEGER NOT NULL DEFAULT 0. |
 
@@ -119,7 +119,8 @@ empiezan en `admins`. `description`, `avatar_ref` y `custom_id` empiezan vacíos
 
 | Tabla | Clave y columnas | Relaciones |
 | --- | --- | --- |
-| `group_members` | PK `(gid, user_id)`; `role`, `joined_at` | Ambas FK CASCADE. `role` es `admin` o `member`. |
+| `group_members` | PK `(gid, user_id)`; `role`, `joined_at`, `mod_perms` | Ambas FK CASCADE. `role` es `admin`, `moderator` o `member`; `mod_perms` es el JSON de permisos del modelador (`approve`, `kick`, `ban`, `delete`). |
+| `group_bans` | PK `(gid, user_id)`; `banned_by`, `ts` | Grupo y usuario CASCADE; `banned_by → users.id` SET NULL. Lista negra: el expulsado no puede volver a entrar hasta que un admin lo levante. |
 | `group_join_requests` | PK `(gid, user_id)`; `username`, `ts` | Ambas FK CASCADE; username es etiqueta de respaldo. |
 
 ## 6. Mensajes y borrados por alcance
@@ -249,7 +250,7 @@ Además de los índices automáticos de PK y UNIQUE, el esquema mantiene:
 | `public_stickers` | `idx_public_stickers_recent(created_at DESC, hash)`. |
 | `public_sticker_tags` | `idx_public_sticker_tags_tag(tag, hash)`. |
 | `groups` | `idx_groups_visibility`; `idx_groups_owner` parcial; UNIQUE parcial `idx_groups_custom_id` cuando `custom_id != ''`. |
-| `group_members`, solicitudes y vistos | `idx_gm_user`, `idx_gjr_user`, `idx_ugs_gid`. |
+| `group_members`, solicitudes y vistos | `idx_gm_user`, `idx_gjr_user`, `idx_ugs_gid`; `idx_gb_user` para la lista negra. |
 | Contactos | `idx_contacts_contact`, `idx_creq_to`, `idx_blocked_target`. |
 | Resúmenes | `idx_summaries_peer`, `idx_gs_gid`. |
 | `messages` | `idx_messages_chat_ts(chat, ts DESC, id DESC)` para paginar; `idx_messages_to(to_id)` parcial; `idx_messages_from(from_id, ts DESC)`. |

@@ -13,7 +13,7 @@ const { byName } = require('./helpers.js');
 
 // Permisos
 /* 'online' cubre la PRESENCIA (en línea / última vez visto) de la cuenta. */
-const PRIV_KEYS = ['foto', 'nota', 'descripcion', 'historias', 'llamadas', 'mensajes', 'compartir', 'online', 'lecturas', 'usuario'];
+const PRIV_KEYS = ['foto', 'nota', 'descripcion', 'historias', 'llamadas', 'mensajes', 'compartir', 'online', 'lecturas', 'usuario', 'grupos'];
 /* Valores por defecto: la foto y la descripción son públicas; el resto
    (nota, historias, llamadas, mensajes, compartir y online) es solo para
    contactos — el valor que ya tenía la presencia antes de ser configurable. */
@@ -23,7 +23,7 @@ const PRIV_KEYS = ['foto', 'nota', 'descripcion', 'historias', 'llamadas', 'mens
    entregado (gris) NUNCA se ve afectado.
    usuario = el @usuario que se muestra en la ficha: 'server' (por
    defecto) = lo ven todos; 'nobody' = sólo el nombre visible. */
-const PRIV_DEF = { foto: 'server', nota: 'contacts', descripcion: 'server', historias: 'contacts', llamadas: 'contacts', mensajes: 'contacts', compartir: 'contacts', online: 'contacts', lecturas: 'server', usuario: 'server' };
+const PRIV_DEF = { foto: 'server', nota: 'contacts', descripcion: 'server', historias: 'contacts', llamadas: 'contacts', mensajes: 'contacts', compartir: 'contacts', online: 'contacts', lecturas: 'server', usuario: 'server', grupos: 'contacts' };
 /* Normaliza las reglas de privacidad: cada función acaba con un modo válido
    y una lista de usuarios, aunque el cliente envíe campos raros o ausentes.
    La lista de excepciones se canoniza AQUÍ (minúsculas, sin espacios): así

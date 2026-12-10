@@ -102,7 +102,17 @@ function propagateUsernameChange(previous, next) {
 
     for (const r of Stmt.listGroupsOfUser.all(uuid)) {
         const g = readGroup(r.gid);
-        if (g) { writeGroupMeta(g); }
+        if (!g) continue;
+        /* La copia en RAM guarda NOMBRES: si no se renombran aquí, writeGroupMeta
+           reescribe el grupo con el nombre viejo y el renombrado pierde su rol
+           (admin/modelador) o queda como miembro fantasma. */
+        const renombrar = lista => Array.isArray(lista) ? lista.map(n => n === previous ? next : n) : lista;
+        g.members = renombrar(g.members);
+        g.admins = renombrar(g.admins);
+        g.moderators = renombrar(g.moderators);
+        if (g.bannedBy) for (const key of Object.keys(g.bannedBy)) if (g.bannedBy[key] === previous) g.bannedBy[key] = next;
+        for (const jr of g.joinRequests || []) if (jr.userId === uuid) jr.username = next;
+        writeGroupMeta(g);
     }
     /* Y también los grupos donde el renombrado tiene UNA SOLICITUD de entrada
        pendiente (BUG-010): writeGroupMeta re-persite las entradas con el

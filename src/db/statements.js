@@ -303,10 +303,10 @@ const Stmt = {
     getGroup: db.prepare('SELECT * FROM groups WHERE id = ?'),
     insertGroup: db.prepare(`INSERT OR REPLACE INTO groups
         (id, crypto_id, name, description, avatar_ref, owner_id, visibility, join_policy, write_policy,
-         add_policy, edit_policy, mention_all_policy, content_policy, invite_code, custom_id, keys_cipher, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+         add_policy, add_approval, edit_policy, mention_all_policy, content_policy, invite_code, custom_id, keys_cipher, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     updateGroup: db.prepare(`UPDATE groups SET crypto_id = ?, name = ?, description = ?, avatar_ref = ?,
-        owner_id = ?, visibility = ?, join_policy = ?, write_policy = ?, add_policy = ?, edit_policy = ?,
+        owner_id = ?, visibility = ?, join_policy = ?, write_policy = ?, add_policy = ?, add_approval = ?, edit_policy = ?,
         mention_all_policy = ?, content_policy = ?, invite_code = ?, custom_id = ?, keys_cipher = ?, created_at = ? WHERE id = ?`),
     getGroupByCustom: db.prepare('SELECT * FROM groups WHERE custom_id = ?'),
     listPublicGroupsForDiscover: db.prepare(`SELECT id, name, description FROM groups g
@@ -326,11 +326,17 @@ const Stmt = {
           AND NOT EXISTS (SELECT 1 FROM group_members gm WHERE gm.gid = g.id AND gm.user_id = ?)`),
 
     // Group members
-    insertGroupMember: db.prepare(`INSERT INTO group_members (gid, user_id, role, joined_at) VALUES (?, ?, ?, ?)
-        ON CONFLICT(gid, user_id) DO UPDATE SET role = excluded.role`),
+    insertGroupMember: db.prepare(`INSERT INTO group_members (gid, user_id, role, joined_at, mod_perms) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(gid, user_id) DO UPDATE SET role = excluded.role, mod_perms = excluded.mod_perms`),
     deleteGroupMember: db.prepare('DELETE FROM group_members WHERE gid = ? AND user_id = ?'),
-    listGroupMembers: db.prepare('SELECT user_id, role FROM group_members WHERE gid = ?'),
+    listGroupMembers: db.prepare('SELECT user_id, role, mod_perms FROM group_members WHERE gid = ?'),
     listUserGroups: db.prepare('SELECT gid FROM group_members WHERE user_id = ?'),
+
+    // Lista negra por grupo
+    listGroupBans: db.prepare('SELECT user_id, banned_by FROM group_bans WHERE gid = ?'),
+    insertGroupBan: db.prepare('INSERT OR REPLACE INTO group_bans (gid, user_id, banned_by, ts) VALUES (?, ?, ?, ?)'),
+    deleteGroupBan: db.prepare('DELETE FROM group_bans WHERE gid = ? AND user_id = ?'),
+    deleteGroupBansByGid: db.prepare('DELETE FROM group_bans WHERE gid = ?'),
 
     // Group summaries
     getGroupSummary: db.prepare('SELECT unread, last_data FROM group_summaries WHERE owner = ? AND gid = ?'),

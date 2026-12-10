@@ -30,7 +30,7 @@ const { pruneBlobHashes, removeBlobAccess, tx } = require('../db/transactions.js
 const { getGroups, getGroupsDiscover, getGroupsRequests, postGroups } = require('../groups/routes.js');
 const { AuthKeyUnreadableError } = require('../crypto/user-auth-keys.js');
 const { masterKey } = require('../crypto/setup.js');
-const { deleteGroupSummary, groupBrief, groupLastEntry, groupMessageForViewer, groupPolicies, groupSummaryFor, initializeGroupSummary, invalidateGroupPubCache, lastGroupMessage, pub, readGroup, resolveGroup, sharesGroup, updateGroupMessageSummaries, writeGroupMeta, writeGroupSummary } = require('../groups/store.js');
+const { deleteGroupSummary, groupBrief, groupLastEntry, groupMessageForViewer, groupPolicies, groupSummaryFor, initializeGroupSummary, invalidateGroupPubCache, lastGroupMessage, pub, readGroup, resolveGroup, sharesGroup, updateGroupMessageSummaries, writeGroupMeta, writeGroupSummary, canGroup, isGroupAdmin, MOD_PERMS } = require('../groups/store.js');
 const { mimeMap, rejectRateLimitedMessage, safeDecodeSegment } = require('./helpers.js');
 const { cspFor, json, securityHeaders } = require('./responses.js');
 const { isEncrypted, openRequest, sealResponse } = require('./transport.js');
@@ -61,6 +61,34 @@ const accountFromValue = (value, viewer) => {
     /* Acepta el alias opaco solo si la relación con el actor lo autoriza
        (miembro del mismo grupo, contacto o solicitud pendiente). */
     return resolveAccount(value, viewer) || null;
+};
+
+/* Herencia de un grupo cuando su dueño lo abandona. Prioridad por RANGO
+   (de mayor a menor) y, dentro de cada rango, primero quien estuvo activo el
+   último mes; si nadie está activo se elige igualmente para no dejar el grupo
+   huérfano. La lista de rangos es ampliable: al añadir un rol nuevo basta
+   con incluirlo aquí. */
+const HEREDERO_ACTIVO_MS = 30 * 24 * 60 * 60 * 1000;
+const GROUP_RANK_PRIORITY = ['admin', 'moderator', 'member'];
+const cuentaActiva = name => {
+    const acc = byName(name);
+    if (!acc) return false;
+    if (acc.online) return true;
+    return Number.isFinite(acc.lastSeen) && Date.now() - acc.lastSeen < HEREDERO_ACTIVO_MS;
+};
+const pickGroupHeir = (g, excludeId) => {
+    const excluir = name => byName(name)?.id === excludeId;
+    const listOfRank = rank => {
+        if (rank === 'admin') return g.admins || [];
+        if (rank === 'moderator') return g.moderators || [];
+        return (g.members || []).filter(name =>
+            !(g.admins || []).includes(name) && !(g.moderators || []).includes(name));
+    };
+    const porRango = GROUP_RANK_PRIORITY
+        .map(rank => listOfRank(rank).filter(name => !excluir(name)));
+    return porRango.map(list => list.find(cuentaActiva)).find(Boolean)
+        || porRango.map(list => list[0]).find(Boolean)
+        || '';
 };
 
 const ROUTE_NOT_HANDLED = Symbol('routeNotHandled');
@@ -475,7 +503,7 @@ const handleGroupSettings = (req, res, g, isAdmin, data, notifyGroup) => {
         }
         for (const [key, values] of Object.entries({
             visibility: ['public', 'private'], joinPolicy: ['open', 'request', 'closed'],
-            writePolicy: ['all', 'admins'], addPolicy: ['all', 'admins'],
+            writePolicy: ['all', 'admins'], addPolicy: ['all', 'admins', 'request'],
             editPolicy: ['all', 'admins'], mentionAllPolicy: ['all', 'admins']
         })) {
             if (Object.prototype.hasOwnProperty.call(data, key)) {
@@ -526,6 +554,10 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                        sin recibir un error: el enlace es también la forma de
                        volver al grupo desde fuera de la app. */
                     if (isMember) return json(res, 200, { ...pub(g, req.authUser.id), alreadyMember: true });
+                    /* Lista negra: ni enlace ni solicitud. Solo un admin puede
+                       readmitir (desbaneo explícito o addMember). */
+                    if (g.banned.includes(req.authUser.id) && !isAdmin)
+                        return json(res, 404, { error: 'No disponible.' });
                     const invited = !!g.inviteCode && typeof data.inviteCode === 'string' && data.inviteCode === g.inviteCode;
                     if (g.visibility !== 'public' && !invited) return json(res, 404, { error: 'No disponible.' });
                     if (g.joinPolicy === 'closed') return json(res, 403, { error: 'Cerrado.' });
@@ -588,12 +620,36 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                 const messageResult = handleGroupMessage(req, res, g, id, isAdmin, actor, data);
                 if (messageResult !== ROUTE_NOT_HANDLED) return messageResult;
                 if (data.addMember) {
-                    if (g.addPolicy !== 'all' && !isAdmin) return json(res, 403, { error: 'Solo admins.' });
+                    if (g.addPolicy === 'admins' && !isAdmin) return json(res, 403, { error: 'Solo admins.' });
                     const newMember = accountFromValue(data.addMember, req.authUser);
                     if (!newMember) return json(res, 404, { error: 'No existe.' });
                     if (!isContact(profiles[req.authUser.username], newMember.username)) return json(res, 403, { error: 'Solo contactos.' });
+                    /* Privacidad de la cuenta destino: «quién puede añadirme a grupos». */
+                    if (!permite(profiles[newMember.username], 'grupos', actor))
+                        return json(res, 403, { error: 'Su privacidad no permite ser añadido a grupos.' });
                     if (g.members.length >= CONFIG.maxGroupMembers) return json(res, 403, { error: 'El grupo está lleno.' });
                     if (!g.members.includes(newMember.username)) {
+                        if (g.banned.includes(newMember.id) && !isAdmin)
+                            return json(res, 403, { error: 'Está en la lista negra del grupo.' });
+                        /* addPolicy 'request': el no-admin PROPONE y un admin (o
+                           modelador con permiso de aprobación) decide. */
+                        if (!isAdmin && g.addPolicy === 'request') {
+                            if (!g.joinRequests.some(r => r.userId === newMember.id)) {
+                                g.joinRequests.push({ userId: newMember.id, username: newMember.username, ts: Date.now() });
+                                writeGroupMeta(g);
+                                for (const admin of g.admins) {
+                                    pushName(admin, { type: 'group-request', groupId: id });
+                                    void notifyUser(admin, {
+                                        title: 'Solicitud para unirse a ' + g.name,
+                                        body: pushNameOf(actor) + ' quiere añadir a ' + pushNameOf(newMember.username),
+                                        tag: 'greq-' + id, renotify: true,
+                                        icon: avatarPushGroupUrl(g.id),
+                                        url: '/?open=' + encodeURIComponent('group:' + g.id)
+                                    });
+                                }
+                            }
+                            return json(res, 200, { ...pub(g, req.authUser.id), requested: true });
+                        }
                         g.members.push(newMember.username); g.memberIds.push(newMember.id);
                         // La solicitud pendiente del añadido (si la había) muere
                         // aquí: dejarla viva permitía duplicar la admisión con
@@ -610,7 +666,7 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                 }
                 const removeMember = data.removeMember || data.removed;
                 if (removeMember) {
-                    if (!isAdmin) return json(res, 403, { error: 'Solo admins.' });
+                    if (!canGroup(g, req.authUser.id, 'kick')) return json(res, 403, { error: 'Sin permiso para expulsar.' });
                     const removed = accountFromValue(removeMember, req.authUser);
                     if (!removed || !g.memberIds.includes(removed.id) || removed.id === req.authUser.id)
                         return json(res, 400, { error: 'Usa salir.' });
@@ -620,9 +676,19 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                        El dueño conserva TODA la autoridad; si quiere irse, usa
                        "salir él mismo" (/leave), que transfiere sin robo. */
                     if (removed.id === g.ownerId) return json(res, 403, { error: 'No se puede expulsar al propietario del grupo.' });
+                    /* Un modelador no puede tocar a un admin. */
+                    if (!isAdmin && g.admins.includes(removed.username))
+                        return json(res, 403, { error: 'Solo un admin puede expulsar a otro admin.' });
                     g.members = g.members.filter(x => x !== removed.username);
                     g.admins = g.admins.filter(x => x !== removed.username);
+                    g.moderators = (g.moderators || []).filter(x => x !== removed.username);
+                    delete g.modPerms[removed.id];
                     g.memberIds = g.memberIds.filter(id2 => id2 !== removed.id);
+                    /* Lista negra automática: la expulsión dura hasta que un
+                       admin la levante explícitamente. */
+                    if (!g.banned.includes(removed.id)) g.banned.push(removed.id);
+                    g.bannedBy[removed.id] = actor;
+                    g.keyboxes = (g.keyboxes || []).filter(box => box.recipient !== removed.username);
                     /* El expulsado conserva el código de invitación que vio
                        mientras era miembro: sin rotarlo podía volver a entrar
                        (joinPolicy open) o reabrir una solicitud. Expulsar
@@ -637,17 +703,50 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                     pushName(removed.username, { type: 'group-left', groupId: id });
                     return json(res, 200, pub(g, req.authUser.id));
                 }
+                /* Ban/desban manual: misma puerta que la expulsión (permiso
+                   'ban'), gestionable por admins y modeladores autorizados. */
+                if (data.banMember !== undefined || data.unbanMember !== undefined) {
+                    if (!canGroup(g, req.authUser.id, 'ban')) return json(res, 403, { error: 'Sin permiso para gestionar la lista negra.' });
+                    const target = accountFromValue(data.banMember !== undefined ? data.banMember : data.unbanMember, req.authUser);
+                    if (!target || target.id === req.authUser.id) return json(res, 404, { error: 'No disponible.' });
+                    if (data.banMember !== undefined) {
+                        if (target.id === g.ownerId) return json(res, 403, { error: 'No se puede banear al propietario.' });
+                        if (!isAdmin && g.admins.includes(target.username))
+                            return json(res, 403, { error: 'Solo un admin puede banear a otro admin.' });
+                        if (!g.banned.includes(target.id)) g.banned.push(target.id);
+                        g.bannedBy[target.id] = actor;
+                        g.members = g.members.filter(x => x !== target.username);
+                        g.admins = g.admins.filter(x => x !== target.username);
+                        g.moderators = (g.moderators || []).filter(x => x !== target.username);
+                        delete g.modPerms[target.id];
+                        g.memberIds = g.memberIds.filter(id2 => id2 !== target.id);
+                        g.joinRequests = (g.joinRequests || []).filter(r => r.userId !== target.id);
+                        g.keyboxes = (g.keyboxes || []).filter(box => box.recipient !== target.username);
+                        g.inviteCode = crypto.randomBytes(18).toString('base64url');
+                        deleteGroupSummary(target.id, id);
+                        Stmt.deleteGroupSeen.run(target.id, id);
+                        pushName(target.username, { type: 'group-left', groupId: id });
+                    } else {
+                        g.banned = g.banned.filter(id2 => id2 !== target.id);
+                        delete g.bannedBy[target.id];
+                    }
+                    writeGroupMeta(g);
+                    notifyGroup('group');
+                    return json(res, 200, pub(g, req.authUser.id));
+                }
                 if (data.leave === true) {
                     g.members = g.members.filter(u => u !== actor);
                     g.admins = g.admins.filter(u => u !== actor);
+                    g.moderators = (g.moderators || []).filter(u => u !== actor);
+                    delete g.modPerms[req.authUser.id];
                     g.memberIds = g.memberIds.filter(id2 => id2 !== req.authUser.id);
                     /* El owner que sale transfiere la propiedad DE VERDAD
                        (BUG-002): si owner_id quedara apuntando a un ex
                        miembro, readGroup lo devolvía como admin fantasma en
-                       cada lectura. Hereda el primer admin restante, o el
-                       primer miembro si no queda ningún admin. */
+                       cada lectura. Prioridad: admin activo el último mes,
+                       luego miembro activo, luego cualquier admin/miembro. */
                     if (g.ownerId === req.authUser.id && g.members.length) {
-                        const heir = g.admins.length ? g.admins[0] : g.members[0];
+                        const heir = pickGroupHeir(g, req.authUser.id);
                         const heirAcc = byName(heir);
                         if (heirAcc) {
                             g.ownerId = heirAcc.id;
@@ -704,9 +803,15 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                     return json(res, 200, { ok: true, deleted: true });
                 }
                 if (data.approveJoin || data.rejectJoin) {
-                    if (!isAdmin) return json(res, 403, { error: 'Solo admins.' });
+                    if (!canGroup(g, req.authUser.id, 'approve')) return json(res, 403, { error: 'Sin permiso para gestionar solicitudes.' });
                     const requested = accountFromValue(data.approveJoin || data.rejectJoin, req.authUser);
                     if (!requested || !g.joinRequests.some(r => r.userId === requested.id)) return json(res, 404, { error: 'No disponible.' });
+                    /* Lista negra: no se aprueba; la solicitud se consume. */
+                    if (g.banned.includes(requested.id)) {
+                        g.joinRequests = g.joinRequests.filter(r => r.userId !== requested.id);
+                        writeGroupMeta(g);
+                        return json(res, 403, { error: 'Está en la lista negra del grupo.' });
+                    }
                     // El tope de miembros vale también aquí (BUG-003): aprobar
                     // era una vía de bypass de maxGroupMembers frente a join y
                     // addMember.
@@ -744,7 +849,7 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                     if (!row || row.chat !== 'group:' + id) return json(res, 404, { error: 'No existe.' });
                     const m = rowToMessage(row);
                     if (!m) return json(res, 404, { error: 'No existe.' });
-                    if (m.fromId !== req.authUser.id && !isAdmin) return json(res, 403, { error: 'Sin permiso.' });
+                    if (m.fromId !== req.authUser.id && !canGroup(g, req.authUser.id, 'delete')) return json(res, 403, { error: 'Sin permiso.' });
                     deleteMessageById(data.deleteMessage);
                     const ultimo = lastGroupMessage(id);
                     for (const uuid of g.memberIds) {
@@ -758,6 +863,26 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                     }
                     for (const u of g.members) pushName(u, { type: 'group-message-delete', groupId: id, messageId: data.deleteMessage });
                     return json(res, 200, { ok: true });
+                }
+                /* Modeladores: rol intermedio con permisos elegidos por el
+                   admin que los nombra (approve/kick/ban/delete). */
+                if (data.approveModerator || data.removeModerator) {
+                    if (!isAdmin) return json(res, 403, { error: 'Solo admins.' });
+                    const target = accountFromValue(data.approveModerator || data.removeModerator, req.authUser);
+                    if (!target || !g.memberIds.includes(target.id)) return json(res, 404, { error: 'No está en el grupo.' });
+                    if (g.admins.includes(target.username)) return json(res, 400, { error: 'Un admin ya tiene todos los permisos.' });
+                    if (data.approveModerator) {
+                        const perms = Array.isArray(data.modPerms)
+                            ? data.modPerms.filter(p => MOD_PERMS.includes(p))
+                            : [...MOD_PERMS];
+                        g.moderators = [...new Set([...(g.moderators || []), target.username])];
+                        g.modPerms[target.id] = perms;
+                    } else {
+                        g.moderators = (g.moderators || []).filter(name => name !== target.username);
+                        delete g.modPerms[target.id];
+                    }
+                    writeGroupMeta(g); notifyGroup('group');
+                    return json(res, 200, pub(g, req.authUser.id));
                 }
                 if (data.approveAdmin || data.removeAdmin) {
                     if (!isAdmin) return json(res, 403, { error: 'Solo admins.' });

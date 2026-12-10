@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS user_keys (
 /* ---------------- 4. Privacidad por función ---------------- */
 CREATE TABLE IF NOT EXISTS user_privacy (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    feature TEXT NOT NULL CHECK (feature IN ('foto','nota','descripcion','historias','llamadas','mensajes','compartir','online','lecturas','usuario')),
+    feature TEXT NOT NULL CHECK (feature IN ('foto','nota','descripcion','historias','llamadas','mensajes','compartir','online','lecturas','usuario','grupos')),
     mode    TEXT NOT NULL CHECK (mode IN ('server','contacts','nobody','except','only')),
     PRIMARY KEY (user_id, feature)
 );
@@ -185,6 +185,10 @@ CREATE TABLE IF NOT EXISTS groups (
     join_policy        TEXT NOT NULL DEFAULT 'request' CHECK (join_policy IN ('open','request','closed')),
     write_policy       TEXT NOT NULL DEFAULT 'all' CHECK (write_policy IN ('all','admins')),
     add_policy         TEXT NOT NULL DEFAULT 'admins' CHECK (add_policy IN ('all','admins')),
+    /* 1 = los no-admins pueden PROPONER miembros, pero un admin (o modelador
+       con permiso) debe aprobar la solicitud. Se expone como addPolicy
+       'request'. */
+    add_approval       INTEGER NOT NULL DEFAULT 0 CHECK (add_approval IN (0,1)),
     edit_policy        TEXT NOT NULL DEFAULT 'admins' CHECK (edit_policy IN ('all','admins')),
     mention_all_policy TEXT NOT NULL DEFAULT 'admins' CHECK (mention_all_policy IN ('all','admins')),
     content_policy     TEXT NOT NULL DEFAULT '{}',
@@ -203,11 +207,25 @@ CREATE INDEX IF NOT EXISTS idx_groups_owner ON groups(owner_id) WHERE owner_id I
 CREATE TABLE IF NOT EXISTS group_members (
     gid       TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role      TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','member')),
+    role      TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','moderator','member')),
     joined_at INTEGER NOT NULL DEFAULT 0,
+    /* Permisos del modelador, JSON: ['approve','kick','ban','delete']. */
+    mod_perms TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (gid, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_gm_user ON group_members(user_id);
+
+/* Lista negra por grupo: expulsados que no pueden volver a entrar por
+   ninguna vía (enlace, solicitud o ser añadidos). Solo un admin los
+   readmite (desbaneo explícito). */
+CREATE TABLE IF NOT EXISTS group_bans (
+    gid       TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    banned_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    ts        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (gid, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_gb_user ON group_bans(user_id);
 
 CREATE TABLE IF NOT EXISTS group_join_requests (
     gid      TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -510,6 +528,15 @@ function migratePrivacyFeaturesV13(db) {
     rebuildPrivacyTables(db, ['foto', 'nota', 'descripcion', 'historias', 'llamadas', 'mensajes', 'compartir', 'online', 'lecturas', 'usuario']);
 }
 
+/* Migración v17: la CHECK de `user_privacy.feature` no admite 'grupos'
+   (quién puede añadirme a grupos). Misma reconstrucción que v9/v13. */
+function migratePrivacyFeaturesV17(db) {
+    const sql = tableSql(db, 'user_privacy');
+    if (!sql || /'grupos'/.test(sql)) return;
+    if (!tableSql(db, 'user_privacy_users')) return; // base a medias: el CREATE IF NOT EXISTS la crea completa
+    rebuildPrivacyTables(db, ['foto', 'nota', 'descripcion', 'historias', 'llamadas', 'mensajes', 'compartir', 'online', 'lecturas', 'usuario', 'grupos']);
+}
+
 /* Reconstruye regla + listas de `user_privacy` con la lista de features
    que se le pasa (SQLite no altera una CHECK in situ). Idempotente por
    construcción: solo se llama cuando la CHECK vigente no vale. */
@@ -618,6 +645,28 @@ function applySchema(db) {
         });
         rebuildMembers();
     }
+    /* v17: rol 'moderator' y permisos por modelador. La CHECK del rol no se
+       puede ALTERar: reconstrucción atómica antes de que SCHEMA_SQL recree
+       índices. */
+    if (tableExists(db, 'group_members') &&
+        (!/moderator/.test(tableSql(db, 'group_members') || '') ||
+            !tableColumns(db, 'group_members').has('mod_perms'))) {
+        const rebuildGroupMembers = db.transaction(() => {
+            db.exec(`CREATE TABLE group_members_v17 (
+                gid       TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+                user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                role      TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin','moderator','member')),
+                joined_at INTEGER NOT NULL DEFAULT 0,
+                mod_perms TEXT NOT NULL DEFAULT '[]',
+                PRIMARY KEY (gid, user_id)
+            )`);
+            db.exec(`INSERT INTO group_members_v17 (gid, user_id, role, joined_at, mod_perms)
+                SELECT gid, user_id, role, joined_at, '[]' FROM group_members`);
+            db.exec('DROP TABLE group_members');
+            db.exec('ALTER TABLE group_members_v17 RENAME TO group_members');
+        });
+        rebuildGroupMembers();
+    }
     db.exec(SCHEMA_SQL);
     // Altas de columna idempotentes para instalaciones con tablas existentes.
     if (!tableColumns(db, 'user_chat_prefs').has('archived'))
@@ -628,6 +677,10 @@ function applySchema(db) {
         db.exec('ALTER TABLE user_chat_settings ADD COLUMN always_push INTEGER NOT NULL DEFAULT 0 CHECK (always_push IN (0,1))');
     if (!tableColumns(db, 'user_chat_settings').has('accent'))
         db.exec('ALTER TABLE user_chat_settings ADD COLUMN accent TEXT');
+    /* v17: aprobación de miembros añadidos por no-admins (addPolicy 'request')
+       y lista negra por grupo. */
+    if (tableExists(db, 'groups') && !tableColumns(db, 'groups').has('add_approval'))
+        db.exec('ALTER TABLE groups ADD COLUMN add_approval INTEGER NOT NULL DEFAULT 0 CHECK (add_approval IN (0,1))');
     // v9: la tabla de sesiones desaparece (tokens JWT stateless). Una base
     // antigua la conserva con filas de sesiones ya inservibles: se suelta.
     if (tableExists(db, 'sessions')) db.exec('DROP TABLE sessions');
@@ -646,6 +699,7 @@ function applySchema(db) {
     // RAM, desde el arranque del servidor (ver server.js).
     migratePrivacyFeatures(db);
     migratePrivacyFeaturesV13(db);
+    migratePrivacyFeaturesV17(db);
 }
 
 /* Aplica el esquema si falta algo (idempotente) y registra la versión.
@@ -741,22 +795,32 @@ function deleteAccountRows(db, userId, username, options = {}) {
     //    sigue vivo y la administración (y la propiedad) pasan a otro miembro.
     const gids = db.prepare('SELECT gid FROM group_members WHERE user_id = ?').pluck().all(userId);
     for (const gid of gids) {
-        const others = db.prepare('SELECT user_id, role FROM group_members WHERE gid = ? AND user_id <> ?').all(gid, userId);
+        const others = db.prepare(`SELECT gm.user_id, gm.role, u.last_seen
+            FROM group_members gm JOIN users u ON u.id = gm.user_id
+            WHERE gm.gid = ? AND gm.user_id <> ?`).all(gid, userId);
         if (!others.length) {
             hashes.push(...deleteGroupRows(db, gid, options));
             groupsRemoved.push(gid);
             continue;
         }
-        const admins = others.filter(member => member.role === 'admin');
         const currentOwner = db.prepare('SELECT owner_id FROM groups WHERE id = ?').get(gid)?.owner_id || '';
         db.prepare('DELETE FROM group_members WHERE gid = ? AND user_id = ?').run(gid, userId);
-        let heirId = admins.length ? admins[0].user_id : '';
-        if (!heirId) {
-            const heirIndex = require('node:crypto').randomInt(others.length);
-            heirId = others[heirIndex].user_id;
+        /* Prioridad del heredero: admins > modeladores > miembros, y dentro de
+           cada rol primero quien estuvo activo el último mes (last_seen). Si
+           nadie está activo, se elige igualmente para no dejar el grupo
+           huérfano. */
+        const ahora = Date.now();
+        const ACTIVO_MS = 30 * 24 * 60 * 60 * 1000;
+        const reciente = member => Number.isFinite(member.last_seen) && ahora - member.last_seen < ACTIVO_MS;
+        const porRol = role => others.filter(member => member.role === role);
+        const herederos = [
+            ...porRol('admin').filter(reciente), ...porRol('moderator').filter(reciente), ...porRol('member').filter(reciente),
+            ...porRol('admin'), ...porRol('moderator'), ...porRol('member')
+        ];
+        const heirId = herederos.length ? herederos[0].user_id : '';
+        if (heirId)
             db.prepare("UPDATE group_members SET role = 'admin' WHERE gid = ? AND user_id = ?").run(gid, heirId);
-        }
-        if (currentOwner === userId)
+        if (currentOwner === userId && heirId)
             db.prepare('UPDATE groups SET owner_id = ? WHERE id = ?').run(heirId, gid);
         groupsTouched.push(gid);
     }

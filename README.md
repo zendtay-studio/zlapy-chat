@@ -7,7 +7,8 @@ Cloudflare Tunnel) son opcionales.
 ## Qué incluye
 
 - Chats directos y grupos en tiempo real, con estados de envío, entrega y lectura.
-- Contactos, solicitudes, bloqueos, roles de grupo y privacidad por función.
+- Contactos, solicitudes, bloqueos, roles de grupo (admin, modelador, miembro),
+  lista negra y privacidad por función.
 - Respuestas, edición, reacciones, menciones, historias, notas y galerías.
 - Adjuntos deduplicados por SHA-256 y almacenados en una base SQLite separada.
 - Llamadas de voz y vídeo WebRTC P2P; el servidor solo hace la señalización.

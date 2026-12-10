@@ -36,6 +36,28 @@ const groupPolicies = {
     poll: ['all', 'admins', 'off']
 };
 
+/* Permisos que un admin puede otorgar a un modelador. */
+const MOD_PERMS = Object.freeze(['approve', 'kick', 'ban', 'delete']);
+/* Peso de cada permiso para resumir el «nivel» del modelador en la UI:
+   1 = moderación básica (aprobar/borrar), 2 = además expulsar, 3 = completo
+   (gestiona la lista negra). Se calcula del conjunto REAL de permisos. */
+const MOD_LEVEL_WEIGHT = Object.freeze({ approve: 1, delete: 1, kick: 2, ban: 3 });
+const modLevelOf = perms => (Array.isArray(perms) ? perms : [])
+    .reduce((max, perm) => Math.max(max, MOD_LEVEL_WEIGHT[perm] || 0), 0);
+
+/* ¿La cuenta es admin del grupo? */
+function isGroupAdmin(g, userId) {
+    return !!g && !!userId && (g.admins || []).some(name => byName(name)?.id === userId);
+}
+
+/* ¿La cuenta puede ejercer `perm` en el grupo? Admin siempre; modelador solo
+   los permisos que un admin le otorgó. */
+function canGroup(g, userId, perm = '') {
+    if (isGroupAdmin(g, userId)) return true;
+    if (!g || !userId || !MOD_PERMS.includes(perm)) return false;
+    return ((g.modPerms || {})[userId] || []).includes(perm);
+}
+
 function normalizeGroup(g) {
     if (!g || typeof g !== 'object') return g;
     if (typeof g.cryptoId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(g.cryptoId))
@@ -47,7 +69,7 @@ function normalizeGroup(g) {
     g.visibility = g.visibility === 'public' ? 'public' : 'private';
     g.joinPolicy = ['open', 'request', 'closed'].includes(g.joinPolicy) ? g.joinPolicy : 'request';
     g.writePolicy = g.writePolicy === 'admins' ? 'admins' : 'all';
-    g.addPolicy = g.addPolicy === 'all' ? 'all' : 'admins';
+    g.addPolicy = ['all', 'admins', 'request'].includes(g.addPolicy) ? g.addPolicy : 'admins';
     g.editPolicy = g.editPolicy === 'all' ? 'all' : 'admins';
     g.mentionAllPolicy = g.mentionAllPolicy === 'all' ? 'all' : 'admins';
     g.contentPolicy = g.contentPolicy && typeof g.contentPolicy === 'object' ? g.contentPolicy : {};
@@ -55,6 +77,11 @@ function normalizeGroup(g) {
         if (!policies.includes(g.contentPolicy[kind])) g.contentPolicy[kind] = 'all';
     g.joinRequests = Array.isArray(g.joinRequests) ? g.joinRequests : [];
     g.keyboxes = Array.isArray(g.keyboxes) ? g.keyboxes : [];
+    /* Modeladores y lista negra (ids de cuenta estables ante renombrados). */
+    g.moderators = Array.isArray(g.moderators) ? g.moderators : [];
+    g.modPerms = g.modPerms && typeof g.modPerms === 'object' && !Array.isArray(g.modPerms) ? g.modPerms : {};
+    g.banned = Array.isArray(g.banned) ? g.banned.filter(id => typeof id === 'string') : [];
+    g.bannedBy = g.bannedBy && typeof g.bannedBy === 'object' && !Array.isArray(g.bannedBy) ? g.bannedBy : {};
     /* ID personalizado (dirección pública, p. ej. «equipo»): se guarda EN
        CLARO a propósito —el índice único y la resolución por enlace corto
        necesitan buscarla tal cual— y solo la válida el backend (3-32
@@ -107,7 +134,7 @@ function readGroup(gid) {
         visibility: row.visibility,
         joinPolicy: row.join_policy,
         writePolicy: row.write_policy,
-        addPolicy: row.add_policy,
+        addPolicy: row.add_approval ? 'request' : row.add_policy,
         editPolicy: row.edit_policy,
         mentionAllPolicy: row.mention_all_policy,
         contentPolicy: parseJsonSafe(decField('groups.content_policy', row.content_policy), {}),
@@ -116,7 +143,7 @@ function readGroup(gid) {
         customId: row.custom_id || '',
         createdAt: row.created_at,
         keyboxes: keys.keyboxes || [],
-        members: [], memberIds: [], admins: [], joinRequests: []
+        members: [], memberIds: [], admins: [], moderators: [], joinRequests: []
     });
     const memberRows = Stmt.listGroupMembers.all(gid);
     g.memberIds = memberRows.map(r => r.user_id).filter(id => users.has(id));
@@ -124,6 +151,19 @@ function readGroup(gid) {
     g.admins = memberRows
         .filter(r => r.role === 'admin' && users.has(r.user_id))
         .map(r => users.get(r.user_id).username);
+    g.moderators = memberRows
+        .filter(r => r.role === 'moderator' && users.has(r.user_id))
+        .map(r => users.get(r.user_id).username);
+    g.modPerms = {};
+    for (const r of memberRows) {
+        if (r.role !== 'moderator') continue;
+        const perms = parseJsonSafe(r.mod_perms, []);
+        g.modPerms[r.user_id] = Array.isArray(perms) ? perms.filter(p => MOD_PERMS.includes(p)) : [];
+    }
+    const banRows = Stmt.listGroupBans.all(gid);
+    g.banned = banRows.map(r => r.user_id).filter(id => users.has(id));
+    g.bannedBy = {};
+    for (const r of banRows) if (r.banned_by) g.bannedBy[r.user_id] = users.get(r.banned_by)?.username || '';
     if (row.owner_id) {
         const ownerName = users.get(row.owner_id)?.username;
         if (ownerName && !g.admins.includes(ownerName)) g.admins.push(ownerName);
@@ -202,7 +242,8 @@ function writeGroupMeta(g) {
         normalized.visibility === 'public' ? 'public' : 'private',
         ['open', 'request', 'closed'].includes(normalized.joinPolicy) ? normalized.joinPolicy : 'request',
         normalized.writePolicy === 'admins' ? 'admins' : 'all',
-        normalized.addPolicy === 'all' ? 'all' : 'admins',
+        normalized.addPolicy === 'request' ? 'all' : normalized.addPolicy === 'all' ? 'all' : 'admins',
+        normalized.addPolicy === 'request' ? 1 : 0,
         normalized.editPolicy === 'all' ? 'all' : 'admins',
         normalized.mentionAllPolicy === 'all' ? 'all' : 'admins',
         encField('groups.content_policy', JSON.stringify(normalized.contentPolicy || {})),
@@ -212,6 +253,7 @@ function writeGroupMeta(g) {
         Number.isFinite(normalized.createdAt) ? normalized.createdAt : Date.now()
     ];
     const admins = new Set(normalized.admins || []);
+    const moderators = new Set(normalized.moderators || []);
     const memberIds = new Set((normalized.memberIds || []).filter(id => users.has(id)));
     // joined_at real: los miembros que ya estaban conservan su fecha de entrada
     // (ON CONFLICT solo toca el rol); los nuevos la reciben ahora.
@@ -225,7 +267,11 @@ function writeGroupMeta(g) {
             if (!memberIds.has(row.user_id)) Stmt.deleteGroupMember.run(normalized.id, row.user_id);
         for (const id of memberIds) {
             const name = users.get(id).username;
-            Stmt.insertGroupMember.run(normalized.id, id, admins.has(name) || id === ownerId ? 'admin' : 'member', joinedAt);
+            const role = admins.has(name) || id === ownerId ? 'admin' : moderators.has(name) ? 'moderator' : 'member';
+            const perms = role === 'moderator'
+                ? JSON.stringify((normalized.modPerms[id] || []).filter(p => MOD_PERMS.includes(p)))
+                : '[]';
+            Stmt.insertGroupMember.run(normalized.id, id, role, joinedAt, perms);
         }
         Stmt.deleteJoinRequestsByGid.run(normalized.id);
         for (const r of normalized.joinRequests || []) {
@@ -235,6 +281,12 @@ function writeGroupMeta(g) {
             // se propagaba a la lista de solicitudes.
             Stmt.insertJoinRequest.run(normalized.id, r.userId,
                 encField('group_join_requests.username', users.get(r.userId).username), r.ts || Date.now());
+        }
+        /* Lista negra: la tabla es la fuente de verdad; se reescribe entera. */
+        Stmt.deleteGroupBansByGid.run(normalized.id);
+        for (const bannedId of normalized.banned || []) {
+            if (!users.has(bannedId)) continue;
+            Stmt.insertGroupBan.run(normalized.id, bannedId, byName(normalized.bannedBy[bannedId])?.id || null, Date.now());
         }
     });
     try { persist(); }
@@ -250,6 +302,9 @@ function writeGroupMeta(g) {
     normalized.ownerId = ownerId || '';
     normalized.members = [...memberIds].map(id => users.get(id).username);
     normalized.admins = [...admins].filter(name => byName(name));
+    normalized.moderators = [...moderators].filter(name => byName(name) && memberIds.has(byName(name).id));
+    for (const id of Object.keys(normalized.modPerms))
+        if (!normalized.moderators.includes(users.get(id)?.username || '')) delete normalized.modPerms[id];
     groupCache.set(normalized.id, normalized);
     // El grupo EXISTE ahora: fuera de la caché de inexistencia.
     invalidateGroupNegCache(normalized.id);
@@ -291,11 +346,27 @@ const pub = (g, viewerId = '') => {
         hideUsuario: [...ocultos],
         id: g.id, name: g.name, description: g.description, members,
         membersTotal: g.members.length,
-        admins, createdAt: g.createdAt, avatar: g.avatar || '',
+        admins, moderators: (g.moderators || []).map(alias), createdAt: g.createdAt, avatar: g.avatar || '',
+        /* Nivel del modelador (1-3) derivado de sus permisos: se entrega a
+           todos los miembros para pintar «Mod N» sin revelar los permisos
+           exactos (eso solo lo ve el admin o el propio modelador). */
+        modLevels: Object.fromEntries((g.moderators || []).map(name =>
+            [alias(name), modLevelOf(g.modPerms[byName(name)?.id] || [])])),
         visibility: g.visibility, joinPolicy: g.joinPolicy, writePolicy: g.writePolicy,
         addPolicy: g.addPolicy, editPolicy: g.editPolicy, contentPolicy: g.contentPolicy,
         mentionAllPolicy: g.mentionAllPolicy,
-        joinRequests: viewerId && g.admins.some(name => byName(name)?.id === viewerId) ? joinRequests : [],
+        joinRequests: viewerId && canGroup(g, viewerId, 'approve') ? joinRequests : [],
+        /* Lista negra: la ve quien puede banear (admin o modelador con ese
+           permiso). Los permisos de modelador: el admin, todos; cada modelador,
+           los suyos. */
+        banned: viewerId && canGroup(g, viewerId, 'ban')
+            ? (g.banned || []).map(id => users.get(id)?.username).filter(Boolean)
+            : undefined,
+        modPerms: viewerId && isGroupAdmin(g, viewerId)
+            ? Object.fromEntries((g.moderators || []).map(name => [alias(name), g.modPerms[byName(name)?.id] || []]))
+            : viewerId && (g.moderators || []).includes(viewerName)
+                ? { [viewerName]: g.modPerms[viewerId] || [] }
+                : undefined,
         /* El código de invitación se entrega a TODO miembro del grupo: la
            opción «Compartir» de los detalles está disponible para cualquiera
            que esté dentro, no solo para los administradores. Sigue siendo una
@@ -469,6 +540,9 @@ function initializeGroupSummary(uuid, gid) {
 
 module.exports = {
     groupPolicies,
+    MOD_PERMS,
+    isGroupAdmin,
+    canGroup,
     normalizeGroup,
     readGroup,
     resolveGroup,

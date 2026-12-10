@@ -200,12 +200,14 @@ Solo una acción por petición. Si ninguna coincide, responde 400.
 | `cancelJoin:true` | Cancela la solicitud propia. |
 | `leave:true` | Sale; un grupo vacío se elimina. |
 | `deleteGroup:true` | Elimina el grupo: lo hace el propietario o, si el grupo no tiene propietario, un admin. |
-| `addMember` | Añade contacto respetando `addPolicy` y el tope de miembros. |
-| `removeMember` / `removed` | Expulsa, salvo a uno mismo o al propietario. |
-| `approveAdmin` / `removeAdmin` | Cambia rol sin permitir auto-retirarlo. |
-| `approveJoin` / `rejectJoin` | Resuelve solicitudes como admin. |
+| `addMember` | Añade contacto respetando `addPolicy`, la privacidad «añadirme a grupos» del destino y el tope de miembros. Con `addPolicy=request`, el no-admin propone y queda en solicitudes. |
+| `removeMember` / `removed` | Expulsa (admin o modelador con permiso `kick`), salvo a uno mismo o al propietario. Añade a la lista negra y rota la invitación. |
+| `banMember` / `unbanMember` | Gestiona la lista negra (admin o modelador con permiso `ban`). |
+| `approveAdmin` / `removeAdmin` | Cambia rol sin permitir auto-retirarlo (solo admin). |
+| `approveModerator` / `removeModerator` | Nombra o retira un modelador; `modPerms:['approve','kick','ban','delete']` elige sus permisos (solo admin). |
+| `approveJoin` / `rejectJoin` | Resuelve solicitudes como admin o modelador con permiso `approve`. |
 | `message:{…}` | Envía contenido permitido por rol y `contentPolicy`. |
-| `deleteMessage` | Borra globalmente como autor o admin. |
+| `deleteMessage` | Borra globalmente como autor, admin o modelador con permiso `delete`. |
 | `seenMessage` | Consume un mensaje `once` de otro autor. |
 | `seenTs` | Actualiza la marca de lectura del grupo. |
 | `rename`, `description`, `avatar` | Edita presentación según `editPolicy`. |
@@ -213,7 +215,9 @@ Solo una acción por petición. Si ninguna coincide, responde 400.
 | `writePolicy`, `contentPolicy` | Cambia permisos de contenido según rol y política. |
 
 Políticas: `visibility=public|private`; `joinPolicy=open|request|closed`;
-`writePolicy`, `addPolicy`, `editPolicy`, `mentionAllPolicy=all|admins`;
+`writePolicy`, `editPolicy`, `mentionAllPolicy=all|admins`;
+`addPolicy=all|request|admins` (`request` = cualquiera propone, un admin o
+modelador con permiso aprueba);
 `contentPolicy=all|admins|off` salvo `text`, que no admite `off`.
 
 ## 6. Objetos y privacidad
@@ -231,7 +235,10 @@ relación y la privacidad lo exigen.
 Incluye identidad, presentación, miembros/admins, políticas, resumen y, según el
 rol, solicitudes, `inviteCode` y keybox propio. `GET /groups` elimina siempre el
 código de invitación; en la ficha se entrega a todos los miembros, nunca a no
-miembros.
+miembros. Los modeladores viajan en `moderators`; `modLevels` (nivel 1-3
+derivado de sus permisos) lo ve todo miembro, `modPerms` (permisos por
+modelador) solo lo ve el admin (o cada modelador los suyos) y `banned` (lista
+negra) solo quien puede banear.
 
 ### Privacidad
 
