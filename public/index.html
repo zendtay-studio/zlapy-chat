@@ -1890,7 +1890,7 @@
             position: static
         }
 
-        .avatar.groupGrid:has(.collage) {
+        .avatar.groupGrid {
             border-radius: 30%
         }
 
@@ -17327,6 +17327,7 @@
             }
 
             async function openChat(u) {
+                document.getElementById('chatAvatar').className = 'avatar sm';
                 const openVersion = ++chatOpenVersion;
                 closeChatPaneOverlays();
                 hideChatMenu();
