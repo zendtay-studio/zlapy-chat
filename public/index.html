@@ -11758,6 +11758,59 @@
             border-bottom-right-radius: 6px
         }
 
+        /* Encuestas: la barra de resultado de la demo, legible sin teñir
+           toda la opción. */
+        .pollHeader {
+            display: none
+        }
+
+        .pollCard h4 {
+            margin-bottom: 7px;
+            font-size: 13.5px;
+            font-weight: 600
+        }
+
+        .pollOption {
+            min-height: 36px;
+            margin: 5px 0;
+            padding: 6px 8px;
+            border-radius: 8px
+        }
+
+        .pollOptionFill {
+            background: color-mix(in srgb, currentColor 7%, transparent)
+        }
+
+        .pollOptionBar {
+            flex: 1 1 auto;
+            min-width: 26px;
+            max-width: 70px;
+            height: 4px;
+            overflow: hidden;
+            border-radius: 2px;
+            background: color-mix(in srgb, currentColor 14%, transparent)
+        }
+
+        .pollOptionBar i {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--accent-readable);
+            transition: width .2s ease
+        }
+
+        .pollOptionPercent {
+            font-size: 10.5px;
+            font-weight: 600;
+            opacity: .7
+        }
+
+        .pollFooter {
+            margin-top: 6px;
+            font-size: 10px;
+            opacity: .7
+        }
+
         /* Bajar al final: solo aparece cuando la conversación está más
            arriba de lo último leído. */
         .jumpLatest {
@@ -18594,7 +18647,7 @@
                     const count = counts.get(option.id) || 0;
                     const percent = total ? Math.round(count / total * 100) : 0;
                     const isSelected = selected.includes(option.id);
-                    return `<button class="pollOption${isSelected ? ' selected' : ''}" type="button" aria-pressed="${isSelected}" onclick="event.stopPropagation();votePoll('${jsArg(message.id)}','${jsArg(option.id)}')"><span class="pollOptionFill" style="width:${Math.min(100, percent)}%"></span><span class="pollOptionLabel"><span class="pollOptionText"><span class="pollOptionCheck" aria-hidden="true">${isSelected ? '✓' : ''}</span>${escapeHtml(option.text)}</span><span class="pollOptionPercent">${percent}%</span></span></button>`;
+                    return `<button class="pollOption${isSelected ? ' selected' : ''}" type="button" aria-pressed="${isSelected}" onclick="event.stopPropagation();votePoll('${jsArg(message.id)}','${jsArg(option.id)}')"><span class="pollOptionFill" style="width:${Math.min(100, percent)}%"></span><span class="pollOptionLabel"><span class="pollOptionText"><span class="pollOptionCheck" aria-hidden="true">${isSelected ? '✓' : ''}</span>${escapeHtml(option.text)}</span><span class="pollOptionBar" aria-hidden="true"><i style="width:${percent}%"></i></span><span class="pollOptionPercent">${percent}%</span></span></button>`;
                 }).join('');
                 return `<div class="pollCard"><div class="pollHeader"><span class="pollHeaderIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4a3 3 0 1 0 0 6h1a3 3 0 0 0 0-6H4Zm0 10a3 3 0 1 0 0 6h1a3 3 0 0 0 0-6H4Zm6-10a2 2 0 1 0 0 4h9a2 2 0 1 0 0-4h-9Zm0 10a2 2 0 1 0 0 4h6a2 2 0 0 0 0-4h-6Z"/></svg></span><span class="pollHeaderLabel">Encuesta</span></div><h4>${escapeHtml(poll.question)}</h4>${options}<div class="pollFooter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.01-8 4.5V21h16v-2.5c0-2.49-3.58-4.5-8-4.5Z"/></svg>${total} voto${total === 1 ? '' : 's'} · Puedes cambiar tu voto</div></div>`;
             }
@@ -26506,8 +26559,15 @@
             function onCallRemoteEnd(m) {
                 if (!call || call.id !== m.callId) return;
                 if (m.type === 'call-reject' || m.type === 'call-rejected') { document.getElementById('callState').textContent = 'Rechazada'; setTimeout(() => stopCallLocal(), 900); }
-                else if (m.type === 'call-cancelled') { document.getElementById('callState').textContent = 'Sin respuesta'; setTimeout(() => stopCallLocal(), 900); }
-                else if (m.type === 'call-missed') { stopCallLocal(); }
+                else if (m.type === 'call-cancelled') {
+                    document.getElementById('callState').textContent = 'Sin respuesta';
+                    if (call.peer) addSystemEvent(call.peer, 'Llamada perdida · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+                    setTimeout(() => stopCallLocal(), 900);
+                }
+                else if (m.type === 'call-missed') {
+                    if (call.peer) addSystemEvent(call.peer, 'Llamada perdida · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+                    stopCallLocal();
+                }
                 else stopCallLocal();
             }
             function setCallStatus(t) {
