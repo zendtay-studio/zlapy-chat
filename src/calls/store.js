@@ -49,8 +49,13 @@ function updateCall(username, id, patch) {
     if (user && c) Stmt.updateCallData.run(encryptForUser(user.id, JSON.stringify(c), ctxCall(user.id, id)), id, user.id);
     return c;
 }
+/* Hay una llamada VIVA entre ambos con ese id: las entradas en estado
+   terminal (ended/missed/rejected…) no cuentan. Sin esto, un `callId`
+   histórico seguía autorizando `call-accept`/`call-sdp`/`call-end` mucho
+   después de colgar, y un rechazo se podía "re-activar". */
 const hasCall = (username, peer, id) =>
-    typeof id === 'string' && !!(callFiles.get(username) || []).find(c => c.id === id && c.peer === peer);
+    typeof id === 'string' && !!(callFiles.get(username) || []).find(c =>
+        c.id === id && c.peer === peer && !CALL_TERMINAL_STATES.has(c.state));
 
 /* ¿Ya hay una oferta de llamada VIVA de este usuario hacia ese par? Sin
    deduplicación, un frame `call-offer` repetido (con callId aleatorios)

@@ -381,7 +381,11 @@ CREATE TABLE IF NOT EXISTS blob_access_members (
     hash     TEXT NOT NULL,
     message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
     user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    PRIMARY KEY (hash, user_id)
+    /* message_id en la PK: la foto de acceso es POR MENSAJE. Con
+       (hash, user_id), borrar UN mensaje eliminaba la foto de todos los que
+       compartían el mismo contenido y el control caía al fallback de
+       pertenencia actual (un miembro nuevo podía descargar lo antiguo). */
+    PRIMARY KEY (hash, message_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_bam_message ON blob_access_members(message_id);
 CREATE INDEX IF NOT EXISTS idx_bam_user ON blob_access_members(user_id);
@@ -569,26 +573,51 @@ function applySchema(db) {
     // Antes de db.exec(SCHEMA_SQL) para que él recree los índices sobre la
     // tabla ya reconstruida (los índices de la vieja caen con ella).
     if (tableExists(db, 'calls') && !/PRIMARY KEY\s*\(owner,\s*id\)/i.test(tableSql(db, 'calls') || '')) {
-        db.exec(`CREATE TABLE calls_v12 (
-            id        TEXT NOT NULL,
-            owner     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            peer      TEXT,
-            peer_hash TEXT,
-            ts        INTEGER NOT NULL,
-            data      TEXT,
-            PRIMARY KEY (owner, id)
-        )`);
-        // Filas de owners que ya no existan (no deberían: FK siempre activa)
-        // se descartan: la FK nueva las rechazaría y tumbaría el arranque.
-        db.exec(`INSERT INTO calls_v12 (id, owner, peer, peer_hash, ts, data)
-            SELECT id, owner, peer, peer_hash, ts, data FROM calls
-            WHERE owner IN (SELECT id FROM users)`);
-        db.exec('DROP TABLE calls');
-        db.exec('ALTER TABLE calls_v12 RENAME TO calls');
+        /* Reconstrucción ATÓMICA: si el proceso muere entre el DROP y el
+           RENAME la tabla queda vacía o ausente y el historial se pierde. */
+        const rebuildCalls = db.transaction(() => {
+            db.exec(`CREATE TABLE calls_v12 (
+                id        TEXT NOT NULL,
+                owner     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                peer      TEXT,
+                peer_hash TEXT,
+                ts        INTEGER NOT NULL,
+                data      TEXT,
+                PRIMARY KEY (owner, id)
+            )`);
+            // Filas de owners que ya no existan (no deberían: FK siempre activa)
+            // se descartan: la FK nueva las rechazaría y tumbaría el arranque.
+            db.exec(`INSERT INTO calls_v12 (id, owner, peer, peer_hash, ts, data)
+                SELECT id, owner, peer, peer_hash, ts, data FROM calls
+                WHERE owner IN (SELECT id FROM users)`);
+            db.exec('DROP TABLE calls');
+            db.exec('ALTER TABLE calls_v12 RENAME TO calls');
+        });
+        rebuildCalls();
     }
     // v11: el índice antiguo de "peer" indexaba el TEXTO CIFRADO (nunca
     // pudo servir para buscar). Con peer_hash queda obsoleto: se suelta.
     try { db.exec('DROP INDEX IF EXISTS idx_calls_peer'); } catch { }
+    /* v16: la PK de blob_access_members era (hash, user_id); con varias filas
+       por hash (mensaje reenviado), borrar un mensaje eliminaba la foto de
+       acceso de todos y el control caía al fallback de pertenencia actual.
+       Reconstrucción atómica con message_id en la PK. */
+    if (tableExists(db, 'blob_access_members') &&
+        !/PRIMARY KEY\s*\(hash,\s*message_id,\s*user_id\)/i.test(tableSql(db, 'blob_access_members') || '')) {
+        const rebuildMembers = db.transaction(() => {
+            db.exec(`CREATE TABLE blob_access_members_v16 (
+                hash       TEXT NOT NULL,
+                message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                PRIMARY KEY (hash, message_id, user_id)
+            )`);
+            db.exec(`INSERT OR IGNORE INTO blob_access_members_v16 (hash, message_id, user_id)
+                SELECT hash, message_id, user_id FROM blob_access_members`);
+            db.exec('DROP TABLE blob_access_members');
+            db.exec('ALTER TABLE blob_access_members_v16 RENAME TO blob_access_members');
+        });
+        rebuildMembers();
+    }
     db.exec(SCHEMA_SQL);
     // Altas de columna idempotentes para instalaciones con tablas existentes.
     if (!tableColumns(db, 'user_chat_prefs').has('archived'))
@@ -645,11 +674,17 @@ const blobHashesOfMessages = (db, where, ...params) => db.prepare(`SELECT DISTIN
 function deleteMessageRowsWhere(db, where, ...params) {
     const hashes = blobHashesOfMessages(db, where, ...params);
     const rows = db.prepare(`SELECT id FROM messages WHERE ${where}`).pluck().all(...params);
-    if (rows.length) {
-        const marks = rows.map(() => '?').join(',');
-        db.prepare(`DELETE FROM blob_access WHERE message_id IN (${marks})`).run(...rows);
-        db.prepare(`DELETE FROM blob_access_members WHERE message_id IN (${marks})`).run(...rows);
-        db.prepare(`DELETE FROM messages WHERE id IN (${marks})`).run(...rows);
+    /* Por tandas: SQLITE_MAX_VARIABLE_NUMBER puede ser 999 en builds antiguas
+       (32 766 en la de este proyecto) y un chat o una cuenta grande superaba
+       el límite con un solo placeholder por fila, abortando el borrado
+       entero (la transacción revertía y «vaciar chat» era imposible). */
+    const BATCH = 500;
+    for (let i = 0; i < rows.length; i += BATCH) {
+        const batch = rows.slice(i, i + BATCH);
+        const marks = batch.map(() => '?').join(',');
+        db.prepare(`DELETE FROM blob_access WHERE message_id IN (${marks})`).run(...batch);
+        db.prepare(`DELETE FROM blob_access_members WHERE message_id IN (${marks})`).run(...batch);
+        db.prepare(`DELETE FROM messages WHERE id IN (${marks})`).run(...batch);
     }
     return hashes;
 }
@@ -717,7 +752,8 @@ function deleteAccountRows(db, userId, username, options = {}) {
         db.prepare('DELETE FROM group_members WHERE gid = ? AND user_id = ?').run(gid, userId);
         let heirId = admins.length ? admins[0].user_id : '';
         if (!heirId) {
-            heirId = others[Math.floor(Math.random() * others.length)].user_id;
+            const heirIndex = require('node:crypto').randomInt(others.length);
+            heirId = others[heirIndex].user_id;
             db.prepare("UPDATE group_members SET role = 'admin' WHERE gid = ? AND user_id = ?").run(gid, heirId);
         }
         if (currentOwner === userId)
@@ -794,25 +830,25 @@ function backfillUserRids(db) {
     return faltan.length;
 }
 
-/* Migración v11: calcula `calls.peer_hash` para las filas que aún no lo
-   tienen. Necesita la llave maestra (descifrar el nombre y calcular su
-   HMAC), así que corre desde server.js al arrancar, como backfillUserRids.
-   Idempotente. Las filas cuyo nombre ya no se puede descifrar (daño en la
-   base) quedan con hash NULL: la purga por cuenta las busca con la
-   comparación lenta de siempre, así que no se pierden. */
+/* Recalcula `calls.peer_hash` cuando no cuadra (antes solo rellenaba las NULL).
+   El hash es un HMAC de la llave maestra: al rotar la credencial del propietario
+   los valores viejos dejan de encontrar sus filas (purga por cuenta,
+   renombrado). Recalcular al arrancar sana una base rotada. La PK de calls es
+   (owner, id): el UPDATE lleva las dos o cruzaría el hash de un extremo con la
+   fila del otro. Idempotente. */
 function backfillCallPeerHashes(db) {
-    const pendientes = db.prepare('SELECT id, peer FROM calls WHERE peer IS NOT NULL AND peer_hash IS NULL').all();
+    const pendientes = db.prepare('SELECT id, owner, peer, peer_hash FROM calls WHERE peer IS NOT NULL').all();
     if (!pendientes.length) return 0;
     const { peerHash } = require('../crypto/peer-index.js');
     const { decField } = require('../crypto/field-crypto.js');
-    const update = db.prepare('UPDATE calls SET peer_hash = ? WHERE id = ?');
+    const update = db.prepare('UPDATE calls SET peer_hash = ? WHERE id = ? AND owner = ?');
     let hechos = 0;
     for (const row of pendientes) {
         let nombre;
         try { nombre = decField('calls.peer', row.peer); } catch { nombre = null; }
         if (!nombre) continue;
         const hash = peerHash(nombre);
-        if (hash) { update.run(hash, row.id); hechos++; }
+        if (hash && hash !== row.peer_hash) { update.run(hash, row.id, row.owner); hechos++; }
     }
     return hechos;
 }

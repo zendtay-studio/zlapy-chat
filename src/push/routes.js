@@ -78,7 +78,7 @@ async function postPushTest(req, res, url, data, actor) {
        mostraba en Ajustes. recent: historial de los últimos envíos (éxitos
        incluidos) para poder depurar en campo el «el servicio lo aceptó pero
        la notificación no llegó». */
-    return json(res, 200, { ok: sent > 0, sent, total: results.length, results, recent: recentPushLog() });
+    return json(res, 200, { ok: sent > 0, sent, total: results.length, results, recent: recentPushLog(actor) });
 }
 
 

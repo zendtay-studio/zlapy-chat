@@ -130,8 +130,13 @@ function postGroups(req, res, url, data, actor) {
     }
     const requestedGroupId = typeof requestedId === 'string' ? requestedId.trim() : '';
     const id = requestedGroupId && /^[a-zA-Z0-9_-]{2,80}$/.test(requestedGroupId) ? requestedGroupId
-        : 'g_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        : 'g_' + Date.now().toString(36) + crypto.randomBytes(3).toString('base64url').slice(0, 4);
     if (readGroup(id)) return json(res, 409, { error: 'ID en uso.' });
+    /* Dos espacios de nombres para la misma dirección pública: una id interna
+       nueva no puede pisar el customId de otro grupo (ni al revés), o los
+       enlaces cortos resolverían al grupo equivocado. */
+    if (customId && readGroup(customId)) return json(res, 409, { error: 'Ese ID personalizado coincide con el ID interno de otro grupo.' });
+    if (Stmt.getGroupByCustom.get(id)) return json(res, 409, { error: 'Ese ID interno coincide con el ID personalizado de otro grupo.' });
     const uniqMembers = uniq([actor, ...memberAccounts.filter(Boolean).map(m => m.username)]);
     const memberIds = uniqMembers.map(m => byName(m)?.id).filter(Boolean);
     // Cota de miembros: el coste por mensaje es O(N) (fan-out a cada uno);

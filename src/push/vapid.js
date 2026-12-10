@@ -71,7 +71,11 @@ function logPushSend(username, sub, result, ms) {
     console.info('[push] %s → %s %s%s (%d ms)', username, host, result.status, result.error ? ' · ' + String(result.error).slice(0, 120) : '', ms);
     if (pushLog.length > PUSH_LOG_MAX) pushLog.shift();
 }
-const recentPushLog = () => pushLog.slice(-20).reverse();
+/* Últimos envíos, opcionalmente solo los de una cuenta: el log es global y
+   devolverlo entero en /push/test filtraba actividad de otras cuentas. */
+const recentPushLog = username => pushLog
+    .filter(entry => !username || entry.user === username)
+    .slice(-20).reverse();
 const PUSH_FETCH_TIMEOUT_MS = 5000;
 
 async function pushTo(sub, payloadObj) {

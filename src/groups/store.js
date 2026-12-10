@@ -84,6 +84,10 @@ const groupNegMiss = (gid, ahora) => groupNegCache.set(gid, ahora);
 const invalidateGroupNegCache = gid => groupNegCache.delete(gid);
 
 function readGroup(gid) {
+    /* El gid llega de sitios sin validar (frames WS, cuerpos HTTP): se acota
+       aquí porque esta función guarda la cadena como clave de caché. Sin
+       cota, un frame de 256 KB llenaba la caché negativa con claves enormes. */
+    if (typeof gid !== 'string' || !gid || gid.length > 80) return null;
     if (groupCache.has(gid)) return groupCache.get(gid);
     // Marcar inexistencia: la caché caduca por TTL; cualquier valor vivo
     // impide repetir el SELECT. groupNegMiss guarda la hora para depurar.
@@ -207,31 +211,42 @@ function writeGroupMeta(g) {
         keysCipher,
         Number.isFinite(normalized.createdAt) ? normalized.createdAt : Date.now()
     ];
-    if (Stmt.getGroup.get(normalized.id)) Stmt.updateGroup.run(...columns, normalized.id);
-    else Stmt.insertGroup.run(normalized.id, ...columns);
-    if (prevRow && prevRow.avatar_ref && prevRow.avatar_ref !== avatarRef)
-        pruneBlobHashes([prevRow.avatar_ref]);
-
     const admins = new Set(normalized.admins || []);
     const memberIds = new Set((normalized.memberIds || []).filter(id => users.has(id)));
-    for (const row of Stmt.listGroupMembers.all(normalized.id))
-        if (!memberIds.has(row.user_id)) Stmt.deleteGroupMember.run(normalized.id, row.user_id);
     // joined_at real: los miembros que ya estaban conservan su fecha de entrada
     // (ON CONFLICT solo toca el rol); los nuevos la reciben ahora.
     const joinedAt = Date.now();
-    for (const id of memberIds) {
-        const name = users.get(id).username;
-        Stmt.insertGroupMember.run(normalized.id, id, admins.has(name) || id === ownerId ? 'admin' : 'member', joinedAt);
+    /* El grupo entero se persiste en UNA transacción: si una sentencia falla
+       (disco lleno, índice único…), la base no queda a medias. */
+    const persist = db.transaction(() => {
+        if (Stmt.getGroup.get(normalized.id)) Stmt.updateGroup.run(...columns, normalized.id);
+        else Stmt.insertGroup.run(normalized.id, ...columns);
+        for (const row of Stmt.listGroupMembers.all(normalized.id))
+            if (!memberIds.has(row.user_id)) Stmt.deleteGroupMember.run(normalized.id, row.user_id);
+        for (const id of memberIds) {
+            const name = users.get(id).username;
+            Stmt.insertGroupMember.run(normalized.id, id, admins.has(name) || id === ownerId ? 'admin' : 'member', joinedAt);
+        }
+        Stmt.deleteJoinRequestsByGid.run(normalized.id);
+        for (const r of normalized.joinRequests || []) {
+            if (!r || !users.has(r.userId)) continue;
+            // El nombre se resuelve SIEMPRE al actual (BUG-010): r.username era
+            // el snapshot de la fila original y el renombrado de la cuenta no
+            // se propagaba a la lista de solicitudes.
+            Stmt.insertJoinRequest.run(normalized.id, r.userId,
+                encField('group_join_requests.username', users.get(r.userId).username), r.ts || Date.now());
+        }
+    });
+    try { persist(); }
+    catch (error) {
+        /* El llamador ya mutó el objeto en RAM: se descarta la copia cacheada
+           para que la próxima lectura venga de la base (consistente). */
+        groupCache.delete(normalized.id);
+        throw error;
     }
-    Stmt.deleteJoinRequestsByGid.run(normalized.id);
-    for (const r of normalized.joinRequests || []) {
-        if (!r || !users.has(r.userId)) continue;
-        // El nombre se resuelve SIEMPRE al actual (BUG-010): r.username era
-        // el snapshot de la fila original y el renombrado de la cuenta no
-        // se propagaba a la lista de solicitudes.
-        Stmt.insertJoinRequest.run(normalized.id, r.userId,
-            encField('group_join_requests.username', users.get(r.userId).username), r.ts || Date.now());
-    }
+    /* La poda toca la otra base: solo tras confirmar la transacción. */
+    if (prevRow && prevRow.avatar_ref && prevRow.avatar_ref !== avatarRef)
+        pruneBlobHashes([prevRow.avatar_ref]);
     normalized.ownerId = ownerId || '';
     normalized.members = [...memberIds].map(id => users.get(id).username);
     normalized.admins = [...admins].filter(name => byName(name));
@@ -313,7 +328,7 @@ function groupBrief(gid, viewerId = '') {
     return rows.map(rowToMessage).filter(Boolean).reverse().map(m => ({
         id: m.id, kind: m.kind, from: nameOf(m.fromId), fromId: m.fromId || '',
         ts: m.ts, name: m.name || '',
-        text: m.kind === 'text' ? String(m.data || '').slice(0, 200) : ''
+        text: m.kind === 'text' && !m.once ? String(m.data || '').slice(0, 200) : ''
     }));
 }
 

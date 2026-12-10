@@ -207,16 +207,14 @@ const tx = {
                 else Stmt.upsertChatPref.run(userId, update.key, pinnedAt, unread, archived, now);
             }
             if (typeof update.muted === 'boolean') {
+                /* La PK incluye peer_name CIFRADO (IV aleatorio): dos INSERT del
+                   mismo par NO colisionan. Se borra por rowid (descifrando) antes
+                   de insertar, tanto al silenciar como al desilenciar. */
+                for (const row of Stmt.listMutedPeers.all(userId))
+                    if (decField('user_muted_peers.peer_name', row.peer_name) === update.peerName)
+                        Stmt.deleteMutedPeerByRowid.run(row.rowid);
                 if (update.muted) Stmt.insertMutedPeer.run(userId, update.peerId || null,
                     encField('user_muted_peers.peer_name', update.peerName));
-                else {
-                    /* El nombre del par silenciado va cifrado: no se puede
-                       borrar con un WHERE sobre el texto, así que se busca
-                       descifrando y se borra por rowid. */
-                    for (const row of Stmt.listMutedPeers.all(userId))
-                        if (decField('user_muted_peers.peer_name', row.peer_name) === update.peerName)
-                            Stmt.deleteMutedPeerByRowid.run(row.rowid);
-                }
             }
         }
     }),

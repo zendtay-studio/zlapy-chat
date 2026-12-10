@@ -24,15 +24,23 @@ const { publicName } = require('../users/privacy.js');
    (shared/cache). */
 const SUMMARY_PLAIN_CACHE_MAX = 20000;
 const summaryPlainCache = makeCache({ max: SUMMARY_PLAIN_CACHE_MAX });
+/* La clave incluye dueño y contexto ADEMÁS del texto cifrado: hoy un ciphertext
+   no se copia entre filas, pero un backup restaurado o una reparación no deben
+   devolver el plaintext del primero al segundo. */
+const summaryCacheKey = (owner, cipher, context) =>
+    String(owner) + '\0' + (Buffer.isBuffer(context) ? context.toString('base64') : String(context || '')) + '\0' + cipher;
 const decryptSummaryCached = (owner, cipher, context = null) => {
     if (!cipher) return null;
-    let plain = summaryPlainCache.get(cipher);
+    const key = summaryCacheKey(owner, cipher, context);
+    let plain = summaryPlainCache.get(key);
     if (plain !== undefined) return plain;
     plain = decryptForUser(owner, cipher, context) ?? null;
     if (!plain) return plain;
-    summaryPlainCache.set(cipher, plain);
+    summaryPlainCache.set(key, plain);
     return plain;
 };
+/* Purga al borrar una cuenta: no tiene TTL y guardaba el preview descifrado. */
+const clearSummaryCache = () => summaryPlainCache.clear();
 
 // Resúmenes de chat (1:1)
 function resolveName(id) {
@@ -183,6 +191,7 @@ function renamePeerInSummaries(owner, peer, newName) {
 
 module.exports = {
     decryptSummaryCached,
+    clearSummaryCache,
     resolveName,
     decorateForClient,
     readSummaryEntry,

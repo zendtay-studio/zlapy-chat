@@ -69,6 +69,12 @@ function blobBytesOfUser(userId) {
         if (row) bytes += Number(row.bytes || 0);
     }
     bytes += Number(inlineStories.bytes || 0);
+    /* Contenido en línea dentro de los mensajes (galerías con `data`, medios
+       sin hash): vive en messages.data y antes NO se contaba, así que
+       reenviar la misma galería deduplicada hacía crecer la base sin tocar
+       la cuota. */
+    const inlineMessages = Stmt.messageBytesOfUser.get(userId);
+    bytes += Number(inlineMessages.bytes || 0);
     cuotaCache.set(userId, bytes);
     return bytes;
 }
@@ -93,11 +99,26 @@ function blobBytesGlobalTrack(deltaBytes) {
     if (deltaBytes === 0 || blobBytesCache.bytes === null) return;
     blobBytesCache.bytes += deltaBytes;
 }
+/* Bytes de contenido en línea guardados en `messages` (no viven en la tabla
+   de blobs, así que el contador de arriba no los ve). Se recalculan como mucho
+   una vez por minuto: el SUM recorre la tabla y solo importa para la cuota
+   global. La cuota POR CUENTA sí consulta la suma exacta de esa cuenta (con
+   índice) en cada comprobación. */
+const messagesGlobalCache = { value: null, at: 0 };
+const MESSAGES_GLOBAL_TTL_MS = 60 * 1000;
+function messagesBytesGlobal() {
+    const now = Date.now();
+    if (messagesGlobalCache.value === null || now - messagesGlobalCache.at > MESSAGES_GLOBAL_TTL_MS) {
+        messagesGlobalCache.value = Number(Stmt.messagesBytesGlobal.get().bytes || 0);
+        messagesGlobalCache.at = now;
+    }
+    return messagesGlobalCache.value;
+}
 /* ¿Quepa este adjunto dentro de la cuota? Se comprueba antes de escribir: es
    la última barrera antes de tocar disco. */
 function blobQuotaOk(userId, extraBytes) {
     if (!userId || !(extraBytes > 0)) return true;
-    if (blobBytesGlobal() + extraBytes > BLOB_QUOTA_GLOBAL_BYTES) return false;
+    if (blobBytesGlobal() + messagesBytesGlobal() + extraBytes > BLOB_QUOTA_GLOBAL_BYTES) return false;
     return blobBytesOfUser(userId) + extraBytes <= BLOB_QUOTA_PER_USER_BYTES;
 }
 

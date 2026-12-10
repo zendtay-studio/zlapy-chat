@@ -802,12 +802,15 @@ function postChatDelete(req, res, url, data, actor) {
         // UNA transacción para todos los chats: si algo falla a medias, antes
         // quedaba un chat borrado y otro no, con la lista y el contador de no
         // leídos desincronados.
+        const hashesPodar = [];
         const cleared = db.transaction(() => {
             const hechos = [];
             for (const target of targets) {
                 const chatKey = 'chat:' + target.pk;
-                const hashes = tx.clearChatMessages(chatKey);
-                pruneBlobHashes(hashes);
+                /* La poda de blobs va en la OTRA base: si se hiciera dentro de
+                   esta transacción y luego revierte, los mensajes volverían
+                   sin sus adjuntos. Se recoge aquí y se poda al commitear. */
+                hashesPodar.push(...tx.clearChatMessages(chatKey));
                 // Si antes se habia borrado "para mi", esa marca se quita: el
                 // historial ya no existe para nadie.
                 Stmt.deleteChatDeletion.run(chatKey, req.authUser.id);
@@ -824,6 +827,7 @@ function postChatDelete(req, res, url, data, actor) {
             }
             return hechos;
         })();
+        pruneBlobHashes(hashesPodar);
         for (const target of targets) {
             const peerAccount = users.get(target.peerId);
             /* Un solo aviso por cuenta: con el chat propio (peer === actor) las

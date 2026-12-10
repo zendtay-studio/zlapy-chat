@@ -249,6 +249,11 @@ const Stmt = {
         UNION SELECT hash FROM public_stickers WHERE user_id = ?
         UNION SELECT avatar_ref FROM user_profiles WHERE user_id = ? AND avatar_ref <> ''
         UNION SELECT wallpaper_ref FROM user_chat_settings WHERE user_id = ? AND wallpaper_ref <> ''`),
+    /* Contenido en línea que vive en el cuerpo de los mensajes (galerías con
+       data, medios sin hash): la cuota de adjuntos también debe verlo o
+       reenviar la misma galería deduplicada crece el disco sin tocar cuota. */
+    messageBytesOfUser: db.prepare('SELECT COALESCE(SUM(LENGTH(data)), 0) AS bytes FROM messages WHERE from_id = ?'),
+    messagesBytesGlobal: db.prepare('SELECT COALESCE(SUM(LENGTH(data)), 0) AS bytes FROM messages'),
     /* Procedencia ajena de un blob (A3): publicar como sticker un archivo que
        llegó de otra cuenta, o que es su avatar/fondo, lo expondría a todo el
        mundo. Devuelve 1 si CUALQUIER referencia ajena existe. Los mensajes

@@ -478,6 +478,9 @@ function accountByName(name) {
 function purgeUserFromMemory(id, username, removedGroups = []) {
     // La auth_key y sus contadores MTProto no sobreviven a la cuenta en RAM.
     authKeys.forgetAuthKey(id);
+    /* La semilla de firma derivada también se olvida: sin esto sobrevive en
+       la caché FIFO aunque la cuenta ya no exista. */
+    try { messageCrypto.forgetSigningKey(id); } catch { }
     const acc = users.get(id);
     if (acc) for (const s of [...(acc.sockets || [])]) { try { s.destroy(); } catch { } }
     users.delete(id);
@@ -490,7 +493,14 @@ function purgeUserFromMemory(id, username, removedGroups = []) {
     pushSubs.delete(id);
     messageRateLimiter.delete(id);
     setStories(stories.filter(s => s.from !== username && s.fromId !== id));
-    for (const [pk, c] of [...chatPageCache]) if (pk.includes(id)) chatPageCache.delete(pk);
+    /* Las cachés con contenido descifrado de la cuenta se vacían: la de
+       páginas de chat ajustando su contador de bytes (no con un delete seco)
+       y la de previews de resumen, que no tiene TTL. */
+    try {
+        const { invalidateChatPage } = require('../chat/messages.js');
+        for (const pk of [...chatPageCache.keys()]) if (pk.includes(id)) invalidateChatPage(pk);
+    } catch { }
+    try { require('../chat/summaries.js').clearSummaryCache(); } catch { }
     for (const [key, o] of pendingOffers) if (o.to === username || o.from === username || o.toId === id || o.fromId === id) pendingOffers.delete(key);
     const usernameKey = String(username || '').trim().toLowerCase();
     const sameUsername = value => typeof value === 'string' && value.trim().toLowerCase() === usernameKey;
@@ -640,7 +650,9 @@ function writeUserRows(user) {
         liberar.push(prevProfile.avatar_ref);
     if (prevChat && prevChat.wallpaper_ref && prevChat.wallpaper_ref !== wallpaperRef)
         liberar.push(prevChat.wallpaper_ref);
-    if (liberar.length) pruneBlobHashes(liberar);
+    /* La poda la hace quien confirma: devolverla evita borrar blobs de la otra
+       base dentro de una transacción que aún puede revertir. */
+    return liberar;
 }
 
 /* Guardados quirúrgicos: los eventos triviales (visto de grupo, stickers,
@@ -689,8 +701,12 @@ function saveChatSettings(user) {
 
 function saveUserToDb(user) {
     if (!user || !user.id || !user.username) return;
-    if (db.inTransaction) writeUserRows(user);
-    else tx.saveUser(user);
+    /* Dentro de una transacción ajena no se poda la otra base: un rollback
+       dejaría adjuntos borrados sin vuelta. Fuera, se poda SOLO tras el
+       commit (el barrido de huérfanos cubre el caso diferido). */
+    if (db.inTransaction) { writeUserRows(user); return; }
+    const liberar = tx.saveUser(user);
+    if (liberar && liberar.length) pruneBlobHashes(liberar);
 }
 
 module.exports = {

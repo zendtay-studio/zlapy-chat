@@ -97,6 +97,12 @@ function postStoryLike(req, res, url, data, actor) {
     const softFail = url.pathname === '/story/like' || url.pathname === '/story/view';
     if (!storyViewLimiter.consume(req.authUser.id).allowed)
         return softFail ? json(res, 200, { ok: false }) : json(res, 429, { error: 'Demasiadas consultas de historias. Espera un momento.' });
+    /* `ts` se usa como parámetro SQL y como clave de la copia en RAM: sin
+       validar, un objeto hacía lanzar a better-sqlite3 (500) y un string
+       numérico borraba en BD sin borrar en RAM. */
+    if (typeof data.from !== 'string' || !data.from ||
+        !Number.isSafeInteger(data.ts) || data.ts <= 0)
+        return softFail ? json(res, 200, { ok: false }) : json(res, 400, { ok: false });
     const row = Stmt.getStory.get(accountId(data.from), data.ts);
     // Respuesta uniforme en like/view: el 404 distinguiría "no
     // existe" de "no me la dejan ver" y serviría de oráculo de

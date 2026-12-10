@@ -20,8 +20,12 @@ const { Stmt } = require('../db/statements.js');
 const { decryptLegacyMessageFields } = require('../shared/message-data.js');
 const { clampStr } = require('../shared/validation.js');
 const { byName, freshNote, resolveAccount } = require('../users/helpers.js');
-const { permite } = require('../users/privacy.js');
+const { permite, isBlockedBy } = require('../users/privacy.js');
 const { CHAT_PAGE_MAX, CHAT_PAGE_TTL, chatPageCache, profiles, stories, users } = require('../state.js');
+
+/* Tope de bytes por página de mensajes (configurable): se aplica ANTES de
+   descifrar para que una página no pueda materializar gigabytes en memoria. */
+const CHAT_PAGE_MAX_BYTES = CONFIG.chatPageMaxBytes;
 
 // Mensajes — helpers SQL
 function messageBody(message) {
@@ -172,10 +176,15 @@ function resolveStoryReply(input, viewer) {
    Antes se guardaba el texto que enviaba el cliente: cualquiera podía citar la
    nota de otra cuenta con un texto inventado. Ahora se exige que la nota
    exista y siga viva, y su texto sale del servidor. */
-function resolveNoteReply(input) {
-    if (typeof input.from !== 'string' || !input.from) return null;
-    const author = byName(input.from) || users.get(input.from);
+function resolveNoteReply(input, viewer) {
+    if (typeof input.from !== 'string' || !input.from || !viewer) return null;
+    /* La nota tiene su propia regla de privacidad: se resuelve contra el
+       visor real, no se entrega a cualquiera que sepa el nombre o el UUID. */
+    const author = resolveAccount(input.from, viewer);
     if (!author) return null;
+    if (isBlockedBy(profiles[author.username], viewer.username) ||
+        isBlockedBy(profiles[viewer.username], author.username)) return null;
+    if (!permite(profiles[author.username], 'nota', viewer.username)) return null;
     const text = freshNote(author.username);
     if (!text) return null;
     return { kind: 'note', from: author.username, id: '', text: clampStr(text, NOTE_PREVIEW_MAX), preview: clampStr(text, NOTE_PREVIEW_MAX) };
@@ -186,7 +195,7 @@ function resolveReply(input, chatKey, viewer) {
     // Las citas de historia y de nota se validan contra el estado vivo del
     // servidor (M8): ni existen ni se ven "porque sí".
     if (input.kind === 'story') return viewer ? resolveStoryReply(input, viewer) : null;
-    if (input.kind === 'note') return resolveNoteReply(input);
+    if (input.kind === 'note') return resolveNoteReply(input, viewer);
     const id = typeof input.id === 'string' ? input.id : '';
     if (!REPLY_ID_RE.test(id)) return null;
     const row = Stmt.getMessage.get(id);
@@ -211,7 +220,7 @@ function replyPreviewText(message) {
    · si no está, se busca en la base: si existe se usa su texto y si ya no
      existe (se borró) la cita se marca como "missing" para que el cliente
      no muestre ninguna vista previa. */
-function enrichReplies(messages) {
+function enrichReplies(messages, chat = '') {
     if (!Array.isArray(messages) || !messages.length) return messages;
     const byId = new Map();
     for (const message of messages) {
@@ -223,7 +232,9 @@ function enrichReplies(messages) {
         let missing = false;
         if (!original) {
             const row = Stmt.getMessage.get(message.reply.id);
-            if (!row) missing = true;
+            /* La cita debe pertenecer a ESTA conversación: un id reutilizado
+               en otro chat no puede reaparecer como preview atribuido a otro. */
+            if (!row || (chat && row.chat !== chat)) missing = true;
             else original = rowToMessage(row);
         }
         message.reply = { ...message.reply, preview: replyPreviewText(original), missing };
@@ -242,10 +253,23 @@ function readMessagePage(chat, { beforeId, limit } = {}) {
         rows = Stmt.lastMessages.all(chat, lim + 1);
     }
     const more = rows.length > lim;
-    const messages = rows.slice(0, lim).map(rowToMessage).filter(Boolean).reverse();
+    /* Tope de BYTES además de filas: el cuerpo de un mensaje puede medir
+       24 MB y una página de 200 se descifraba entera de golpe (OOM). Se corta
+       ANTES de descifrar; siempre se conserva al menos el mensaje más nuevo. */
+    const candidateRows = rows.slice(0, lim);
+    const kept = [];
+    let pageBytes = 0;
+    for (const row of candidateRows) {
+        const size = typeof row.data === 'string' ? row.data.length : 0;
+        if (kept.length && pageBytes + size > CHAT_PAGE_MAX_BYTES) break;
+        pageBytes += size;
+        kept.push(row);
+    }
+    const truncated = kept.length < candidateRows.length;
+    const messages = kept.map(rowToMessage).filter(Boolean).reverse();
     // Las citas se resuelven con los mensajes de la propia página: así el
     // preview sale siempre del texto actual del mensaje citado.
-    return { messages: enrichReplies(messages), more };
+    return { messages: enrichReplies(messages, chat), more: more || truncated };
 }
 
 /* ¿Cuáles de los mensajes de esta página tiene ocultos el usuario? Consulta

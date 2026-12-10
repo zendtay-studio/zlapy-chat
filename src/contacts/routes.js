@@ -15,7 +15,7 @@ const { readGroup, writeGroupMeta } = require('../groups/store.js');
 const { notifyUser, avatarPushUrl, pushNameOf } = require('../push/vapid.js');
 const { broadcastUsersAround, connectContacts, push, pushName, pushStories, removeContacts, updateContactRequests } = require('../realtime/notify.js');
 const { validAvatar } = require('../shared/validation.js');
-const { blockedSet, pendingOffers, profiles, users } = require('../state.js');
+const { blockedSet, groupPubCache, pendingOffers, profiles, users } = require('../state.js');
 const { resolveAccount } = require('../users/helpers.js');
 const { isBlockedBy, permite, permiteDescripcion, publicName } = require('../users/privacy.js');
 const { saveUserToDb } = require('../users/store.js');
@@ -175,6 +175,9 @@ function postBlock(req, res, url, data, actor) {
     profiles[actor] = profiles[actor] || { username: actor };
     profiles[actor].blocked = [...set];
     saveUserToDb(req.authUser);
+    /* La vista pública de cada grupo memoriza el alias de cada miembro según
+       bloqueo y privacidad: al bloquear/desbloquear quedaba obsoleta. */
+    groupPubCache.clear();
     push(req.authUser, { type: 'profile', username: actor });
     broadcastUsersAround(req.authUser.id);
     pushStories();

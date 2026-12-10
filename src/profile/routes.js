@@ -391,6 +391,15 @@ function postProfile(req, res, url, data, actor) {
         req.authUser.addPolicy = mode;
         delete privacyInput.agregarme;
     }
+    /* Tope de listas: con millones de entradas (cuerpo de 32 MB) cada
+       comprobación de permiso pasaba a ser O(n) para siempre y el guardado
+       escribía una fila por entrada. */
+    if (privacyInput) {
+        for (const rule of Object.values(privacyInput)) {
+            if (rule && Array.isArray(rule.users) && rule.users.length > 500)
+                return json(res, 400, { error: 'Demasiados usuarios en una regla de privacidad (máximo 500).' });
+        }
+    }
     const prev = profiles[data.username] || {};
     // Solo se guardan los campos conocidos: el resto de lo que
     // envíe el cliente (id, rol, políticas internas…) se ignora.
