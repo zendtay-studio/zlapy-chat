@@ -27,13 +27,23 @@ function textFrameHead(len) {
     else { head = Buffer.alloc(10); head[0] = 0x81; head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
     return head;
 }
+/* Frame listo para el socket: cifrado si la conexión lo está. Si el contador
+   de la sesión se agotó, devuelve null (se cierra) en vez de degradar a texto
+   claro en una conexión que ya negoció cifrado. */
+function framePayload(socket, text) {
+    const sealed = sealFrame(socket, text);
+    if (sealed !== null) return Buffer.from(sealed);
+    if (socket.zlapy) return null;
+    return Buffer.from(text);
+}
 function wsSend(socket, obj) {
     if (socket.destroyed) return;
     // Backpressure: un receptor lento no puede acumular escrituras sin límite.
     if (socket.writableLength > WS_MAX_BACKLOG_BYTES) { try { socket.destroy(); } catch { } return; }
     // Con sesión cifrada el frame va envuelto; sin ella, en claro.
     const text = JSON.stringify(obj);
-    const payload = Buffer.from(sealFrame(socket, text) || text);
+    const payload = framePayload(socket, text);
+    if (!payload) { try { socket.destroy(); } catch { } return; }
     socket.write(Buffer.concat([textFrameHead(payload.length), payload]));
 }
 /* Push de un payload YA serializado: el fan-out a grupos no vuelve a
@@ -44,7 +54,8 @@ function pushRawName(username, raw) {
     for (const s of [...u.sockets]) {
         if (s.destroyed) continue;
         if (s.writableLength > WS_MAX_BACKLOG_BYTES) { try { s.destroy(); } catch { } continue; }
-        const payload = Buffer.from(sealFrame(s, raw) || raw);
+        const payload = framePayload(s, raw);
+        if (!payload) { try { s.destroy(); } catch { } continue; }
         s.write(Buffer.concat([textFrameHead(payload.length), payload]));
     }
 }

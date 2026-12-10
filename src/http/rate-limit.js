@@ -55,6 +55,9 @@ const reactionLimiter = createMessageRateLimiter(RL.reaction || 120, 60 * 1000);
    (perfil, ajustes, contactos, grupos vistos…). Sin cota, una sesión válida
    martilleando la ruta era un DoS de escrituras barato (M3). */
 const keyUploadLimiter = createMessageRateLimiter(RL.keyUpload || 30, 60 * 1000);
+/* Avisos efímeros por WS (escribiendo/grabando/enviando): cada frame se
+   multiplica por los miembros del grupo y sus conexiones. */
+const typingLimiter = createMessageRateLimiter(RL.typing || 30, 60 * 1000);
 /* Cota BASE para TODAS las rutas de API (no estáticos). Antes las lecturas
    autenticadas y los endpoints públicos no tenían ninguna: cualquiera podía
    martillear /config, /avatar/push o /chats/summary sin tope.
@@ -74,7 +77,7 @@ const publicApiLimiter = createMessageRateLimiter(RL.public || 300, 60 * 1000);
    fuerza bruta (retardo progresivo, cortacircuitos y tope de registros). */
 const authLimiter = createMessageRateLimiter(RL.auth || 60, 60 * 1000);
 setInterval(() => messageRateLimiter.prune(), MESSAGE_LIMITS.messageWindowMs).unref();
-setInterval(() => { giphyLimiter.prune(); stickerCreateLimiter.prune(); profileLimiter.prune(); keyRegenLimiter.prune(); storyLimiter.prune(); storyViewLimiter.prune(); contactLimiter.prune(); groupCreateLimiter.prune(); callOfferLimiter.prune(); chatPrefsLimiter.prune(); passwordCheckLimiter.prune(); receiptLimiter.prune(); reactionLimiter.prune(); keyUploadLimiter.prune(); apiLimiter.prune(); publicApiLimiter.prune(); authLimiter.prune(); }, 60 * 1000).unref();
+setInterval(() => { giphyLimiter.prune(); stickerCreateLimiter.prune(); profileLimiter.prune(); keyRegenLimiter.prune(); storyLimiter.prune(); storyViewLimiter.prune(); contactLimiter.prune(); groupCreateLimiter.prune(); callOfferLimiter.prune(); chatPrefsLimiter.prune(); passwordCheckLimiter.prune(); receiptLimiter.prune(); reactionLimiter.prune(); keyUploadLimiter.prune(); apiLimiter.prune(); publicApiLimiter.prune(); authLimiter.prune(); typingLimiter.prune(); }, 60 * 1000).unref();
 /* Limpieza perezosa de los contadores de acceso y registro: las entradas cuya
    ventana ya venció no significan nada y ocupan memoria. Incluye el freno por
    IP (`brk:...`) con su enfriamiento corto y el contador por cuenta e IP
@@ -114,6 +117,7 @@ module.exports = {
     receiptLimiter,
     reactionLimiter,
     keyUploadLimiter,
+    typingLimiter,
     apiLimiter,
     publicApiLimiter,
     authLimiter,

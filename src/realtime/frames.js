@@ -12,6 +12,9 @@
 const MAX_FRAME_BYTES = 262144;   // 256 KB por frame o mensaje ensamblado
 const MAX_BUFFER_BYTES = 786432;  // 768 KB acumulados en el buffer de entrada
 const MAX_FRAGMENTS = 4096;       // trozos máximo por mensaje fragmentado
+/* Tope de escritura pendiente para respuestas automáticas (pong): un cliente
+   que no lee no puede hacer crecer el buffer de salida sin límite. */
+const MAX_PENDING_WRITE_BYTES = 1024 * 1024;
 
 /* Frame de close del servidor → cliente (sin máscara, como manda el RFC). */
 function closeFrame(code, reason = '') {
@@ -82,6 +85,9 @@ function parseFrames(socket, buf, onText) {
                 return buf;
             }
             if (opcode === 0x9) { // ping → pong con el mismo payload
+                /* Sin backpressure el pong era un amplificador: el cliente
+                   no lee y el servidor encola respuesta por cada ping. */
+                if (socket.writableLength > MAX_PENDING_WRITE_BYTES) return fail(1008, 'backlog de salida');
                 try { socket.write(Buffer.concat([Buffer.from([0x8a, payload.length]), payload])); } catch { }
                 continue;
             }

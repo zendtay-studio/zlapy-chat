@@ -65,6 +65,13 @@ const accountFromValue = (value, viewer) => {
 
 const ROUTE_NOT_HANDLED = Symbol('routeNotHandled');
 
+/* Presupuesto de bytes de cuerpo EN VUELO: el tope por petición no impide N
+   peticiones concurrentes de 32 MiB (el rate limit es por minuto, no por
+   concurrencia), que juntas agotan el heap. Al superarlo se responde 503 y se
+   deja de aceptar datos de esa petición. */
+const MAX_BODY_BYTES_IN_FLIGHT = CONFIG.maxHttpBodyBytesInFlight;
+let bodyBytesInFlight = 0;
+
 const handlePublicRoutes = (req, res, url, data, actor) => {
     if (req.method === 'GET' && url.pathname === '/config')
         return getConfig(req, res, url, data, actor);
@@ -452,6 +459,7 @@ const handleGroupSettings = (req, res, g, isAdmin, data, notifyGroup) => {
             if (nextId && !validGroupCustomId(nextId)) return json(res, 400, { error: 'El ID personalizado admite 3-32 letras minúsculas, números, guiones y guiones bajos (sin empezar por g_).' });
             const ocupada = Stmt.getGroupByCustom.get(nextId);
             if (ocupada && ocupada.id !== g.id) return json(res, 409, { error: 'Ese ID personalizado ya está en uso.' });
+            if (nextId && readGroup(nextId) && nextId !== g.id) return json(res, 409, { error: 'Ese ID personalizado coincide con el ID interno de otro grupo.' });
             g.customId = nextId;
             /* Marca explícita: sin ella, writeGroupMeta no podría
                distinguir «no la toco» de «la quito a propósito». */
@@ -518,7 +526,7 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                        sin recibir un error: el enlace es también la forma de
                        volver al grupo desde fuera de la app. */
                     if (isMember) return json(res, 200, { ...pub(g, req.authUser.id), alreadyMember: true });
-                    const invited = typeof data.inviteCode === 'string' && data.inviteCode === g.inviteCode;
+                    const invited = !!g.inviteCode && typeof data.inviteCode === 'string' && data.inviteCode === g.inviteCode;
                     if (g.visibility !== 'public' && !invited) return json(res, 404, { error: 'No disponible.' });
                     if (g.joinPolicy === 'closed') return json(res, 403, { error: 'Cerrado.' });
                     /* Un bloqueo en cualquiera de los dos sentidos con
@@ -535,6 +543,7 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                     if (g.members.length >= CONFIG.maxGroupMembers)
                         return json(res, 403, { error: 'El grupo está lleno.' });
                     if (g.joinPolicy === 'request') {
+                        if (g.joinRequests.length >= 1000) return json(res, 403, { error: 'El grupo tiene demasiadas solicitudes pendientes.' });
                         if (!g.joinRequests.some(r => r.userId === req.authUser.id)) {
                             g.joinRequests.push({ userId: req.authUser.id, username: actor, ts: Date.now() });
                             writeGroupMeta(g);
@@ -614,6 +623,11 @@ const handleGroupRoutes = (req, res, url, data, actor) => {
                     g.members = g.members.filter(x => x !== removed.username);
                     g.admins = g.admins.filter(x => x !== removed.username);
                     g.memberIds = g.memberIds.filter(id2 => id2 !== removed.id);
+                    /* El expulsado conserva el código de invitación que vio
+                       mientras era miembro: sin rotarlo podía volver a entrar
+                       (joinPolicy open) o reabrir una solicitud. Expulsar
+                       tiene que durar. */
+                    g.inviteCode = crypto.randomBytes(18).toString('base64url');
                     // El expulsado nunca es el propietario (guard de arriba),
                     // así que la propiedad no se mueve aquí: el dueño solo se
                     // va voluntariamente con "salir", que transfiere mando.
@@ -779,16 +793,19 @@ const handleGroupKeyPost = (req, res, url, data) => {
         if (!g.memberIds.includes(req.authUser.id)) return json(res, 403, { error: 'no eres miembro' });
         const recipients = Array.isArray(data.recipients) ? data.recipients : [];
         if (!g.keyboxes) g.keyboxes = [];
+        const actorIsAdmin = g.admins.some(name => byName(name)?.id === req.authUser.id);
         for (const box of recipients) {
             if (!box || typeof box.recipient !== 'string' || !g.members.includes(box.recipient)) continue;
             if (typeof box.iv !== 'string' || box.iv.length > 512 || typeof box.ct !== 'string' || box.ct.length > 16384) continue;
             // El autor del keybox es siempre quien lo sube: un miembro
             // no puede firmar keyboxes a nombre de otro.
             box.by = req.authUser.username;
+            /* Un miembro solo puede escribir SU propio slot; los
+               admins pueden reescribir cualquiera. La regla vale también si
+               el slot aún NO existe: si no, cualquiera creaba el de la
+               víctima antes de que ella lo subiera. */
+            if (box.recipient !== req.authUser.username && !actorIsAdmin) continue;
             const idx = g.keyboxes.findIndex(b => b.recipient === box.recipient);
-            // Un miembro solo puede escribir SU propio slot; los
-            // admins pueden reescribir cualquiera.
-            const actorIsAdmin = g.admins.some(name => byName(name)?.id === req.authUser.id);
             if (idx >= 0 && g.keyboxes[idx].by !== box.by && !actorIsAdmin) continue;
             const entry = { recipient: box.recipient, by: box.by, iv: box.iv, ct: box.ct, ts: Date.now() };
             if (idx >= 0) g.keyboxes[idx] = entry; else g.keyboxes.push(entry);
@@ -822,6 +839,19 @@ const handlePostRequest = (req, res, url, actor) => {
         const chunks = [];
         let bytes = 0;
         let oversized = false;
+        let overBudget = false;
+        /* Los bytes recibidos se devuelven al presupuesto UNA vez, pase lo que
+           pase con la conexión (end, close o error). */
+        let received = 0;
+        let released = false;
+        const releaseBodyBytes = () => {
+            if (released) return;
+            released = true;
+            bodyBytesInFlight -= received;
+            received = 0;
+        };
+        req.on('close', releaseBodyBytes);
+        req.on('error', releaseBodyBytes);
         // Límite de cuerpo por ruta: las rutas de autenticación solo llevan
         // usuario y contraseña, así que no tienen por qué aceptar 32 MB (ni
         // pagar el coste de parsearlos).
@@ -837,7 +867,15 @@ const handlePostRequest = (req, res, url, actor) => {
             return;
         }
         req.on('data', c => {
+            received += c.length;
+            bodyBytesInFlight += c.length;
             bytes += c.length;
+            if (bodyBytesInFlight > MAX_BODY_BYTES_IN_FLIGHT) {
+                overBudget = true;
+                oversized = true;
+                chunks.length = 0;
+                return;
+            }
             if (bytes > bodyLimit) {
                 oversized = true;
                 chunks.length = 0;
@@ -846,8 +884,10 @@ const handlePostRequest = (req, res, url, actor) => {
             if (!oversized) chunks.push(c);
         });
         req.on('end', async () => {
+            releaseBodyBytes();
             try {
-            if (oversized) return json(res, 413, { error: 'Contenido demasiado grande.' });
+            if (oversized) return json(res, overBudget ? 503 : 413,
+                { error: overBudget ? 'Servidor ocupado: demasiados cuerpos en memoria. Reintenta.' : 'Contenido demasiado grande.' });
             const rawBody = Buffer.concat(chunks);
             let data;
             if (isEncrypted(req)) {
@@ -1010,6 +1050,10 @@ const handleRequest = (req, res) => {
             });
             return res.end();
         }
+        /* Host no reconocido: no se redirige a un destino ajeno, pero tampoco
+           se sirve en claro. Antes la petición seguía y /auth/login aceptaba
+           la contraseña por HTTP aunque FORCE_TLS estuviera activo. */
+        return json(res, 400, { error: 'Host no permitido sobre HTTP: usa HTTPS o un nombre propio del servidor.' });
     }
     // CSP por petición (el host propio forma parte de connect-src) y HSTS
     // siempre que la conexión sea (o vaya a ser) cifrada.
@@ -1031,12 +1075,12 @@ const handleRequest = (req, res) => {
         (req.method === 'POST' && ['/auth/login', '/auth/register', '/auth/logout', '/auth/switch'].includes(url.pathname));
     if (esAuth) {
         if (rejectRateLimited(res, authLimiter, 'ip:' + clientIp(req), CONFIG.rateLimits.auth, 'intentos de autenticación por minuto')) return;
-    } else if (url.pathname !== '/healthz') {
-        /* /healthz NUNCA se limita: el supervisor lo sondea cada segundo y
-           cuenta cualquier 4xx como «servicio caído», así que un 429 por
-           cuota reiniciaría un servicio que está sano. */
+    } else if (!(url.pathname === '/healthz' && isLoopbackPeer(req))) {
+        /* /healthz solo está exento para el supervisor, que es local: si se
+           eximiera a cualquiera, un flujo externo de consultas SQLite quedaría
+           sin cubo. El resto de rutas llevan su cota. */
         const esEstatico = PUBLIC_EXTENSIONS.has(path.extname(url.pathname).toLowerCase())
-            && !/^\/(avatar|blob|stickers\/blob)\//.test(url.pathname);
+            && !/^\/(avatar|blob|stickers)\//.test(url.pathname);
         if (!esEstatico) {
             const limiter = authUser ? apiLimiter : publicApiLimiter;
             const clave = authUser ? 'u:' + authUser.id : 'ip:' + clientIp(req);

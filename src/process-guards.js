@@ -65,7 +65,7 @@ function writeLog(kind, err, fatal = false) {
                 fs.writeFileSync(LOG_FILE, keep);
             }
         } catch { /* fichero nuevo: nada que truncar */ }
-        fs.appendFileSync(LOG_FILE, entry);
+        fs.appendFileSync(LOG_FILE, entry, { mode: 0o600 });
     } catch { /* el log es best-effort: nunca debe tumbar el proceso */ }
 }
 

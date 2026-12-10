@@ -53,6 +53,15 @@ const duracionCorta = ms => ms >= 3_600_000
 const httpSrv = http.createServer(handler);
 const httpsSrv = useTls ? require('https').createServer({ cert: fs.readFileSync(TLS_CERT_FILE), key: fs.readFileSync(TLS_KEY_FILE) }, handler) : null;
 
+/* Tiempos del protocolo HTTP: sin ellos, un cliente lento retiene la conexión
+   (y su memoria) hasta los valores por defecto de Node, que son altos. */
+for (const srv of [httpSrv, httpsSrv]) {
+    if (!srv) continue;
+    srv.headersTimeout = 30 * 1000;
+    srv.requestTimeout = 60 * 1000;
+    srv.keepAliveTimeout = 5 * 1000;
+}
+
 httpSrv.on('upgrade', wsUpgrade);
 if (httpsSrv) httpsSrv.on('upgrade', wsUpgrade);
 
@@ -74,6 +83,10 @@ const dispatcher = net.createServer({ allowHalfOpen: false }, sock => {
     });
     sock.on('error', () => { });
 });
+
+/* Tope de conexiones simultáneas: sin él, abrir sockets en masa agota los
+   descriptores del proceso antes de cualquier timeout. */
+dispatcher.maxConnections = CONFIG.maxConnections;
 
 dispatcher.on('error', e => {
     if (e.code === 'EADDRINUSE') console.error(`\n❌ Puerto ${PORT} ocupado. Usa PORT=3001 npm start\n`);

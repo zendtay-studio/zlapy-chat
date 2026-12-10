@@ -33,26 +33,37 @@ function wsNonce(counter, tag) {
 
 const wsAad = (direction, counter) => `zlapy-transport-v1|WS|${direction}|${counter}`;
 
-/* Procesa el saludo del cliente: deriva la clave y deja la conexión cifrada. */
+/* Procesa el saludo del cliente: deriva la clave y deja la conexión cifrada.
+   Una efímera inválida (tamaño erróneo, punto de orden bajo que hace lanzar a
+   X25519…) devuelve false en vez de propagar la excepción: el saludo llega por
+   la red y no puede tumbar el proceso. */
 function acceptHandshake(socket, ephemeralB64) {
-    let ephemeral;
-    try { ephemeral = Buffer.from(String(ephemeralB64 || ''), 'base64'); }
-    catch { return false; }
+    if (typeof ephemeralB64 !== 'string' || !ephemeralB64) return false;
+    const ephemeral = Buffer.from(ephemeralB64, 'base64');
     if (ephemeral.length !== 32) return false;
-    socket.zlapy = { key: sessionFromEphemeral(ephemeral, WS_INFO), out: 0, in: 0 };
+    if (ephemeral.every(byte => byte === 0)) return false;
+    let key;
+    try { key = sessionFromEphemeral(ephemeral, WS_INFO); }
+    catch { return false; }
+    socket.zlapy = { key, out: 0, in: 0 };
     return true;
 }
 
 /* Descifra un frame del cliente. Devuelve el objeto JSON o null si el frame
- * no es válido (se descarta sin cerrar la conexión). */
+ * no es válido (se descarta sin cerrar la conexión). El contador de entrada
+ * AVANZA solo cuando el MAC valida: consumirlo con un frame inválido dejaría
+ * el canal desincronizado para siempre (todos los frames legítimos
+ * posteriores fallarían el HMAC). Un MAC válido con JSON roto sí lo consume:
+ * el frame era auténtico y el cliente ya lo dio por enviado. */
 function openFrame(socket, text) {
     const session = socket.zlapy;
     if (!session || typeof text !== 'string' || !text.startsWith(WS_PREFIX)) return null;
     if (session.in >= MAX_COUNTER) return null;
-    const counter = session.in++;
+    const counter = session.in;
     const sealed = Buffer.from(text.slice(WS_PREFIX.length), 'base64');
     const plain = open(session.key, wsNonce(counter, WS_TAG_C2S), sealed, wsAad('C2S', counter));
     if (!plain) return null;
+    session.in++;
     try { return JSON.parse(plain.toString('utf8')); } catch { return null; }
 }
 

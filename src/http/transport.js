@@ -91,7 +91,7 @@ function openRequest(req, url, rawBody) {
     if (!opened) return { error: 'No se pudo descifrar el sobre.' };
     /* El nonce se registra SOLO cuando el sobre era legítimo (MAC verificado):
        registrar antes dejaba el mapa expulsable por flood de basura. */
-    if (nonceUsado(nonce.toString('base64')))
+    if (nonceUsado(nonce.toString('base64') + '|' + ephemeral.toString('base64')))
         return { error: 'Sobre ya utilizado.' };
     let data;
     try { data = JSON.parse(opened.plaintext.toString('utf8')); }

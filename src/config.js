@@ -16,12 +16,19 @@ const DEFAULTS = Object.freeze({
     MESSAGE_RATE_WINDOW_MS: 60_000,
     MAX_AUDIO_DURATION_MS: 60_000,
     MAX_HTTP_BODY_BYTES: 32 * 1024 * 1024,
+    /* Suma de cuerpos HTTP en vuelo (todas las peticiones a la vez). */
+    MAX_HTTP_BODY_BYTES_IN_FLIGHT: 256 * 1024 * 1024,
+    /* Conexiones TCP simultáneas máximas. */
+    MAX_CONNECTIONS: 1024,
     MAX_MESSAGE_DATA_CHARS: 24_000_000,
     MAX_GALLERY_ITEMS: 20,
     MAX_GALLERY_ENCODED_CHARS: 24_000_000,
     NOTE_TTL_MS: 24 * 60 * 60 * 1000,
     CHAT_PAGE_CACHE_TTL_MS: 10_000,
     CHAT_PAGE_CACHE_MAX: 20,
+    /* Tope de BYTES por página de mensajes descifrada: el límite de filas no
+       protege de 200 mensajes de 24 MB (OOM en una sola lectura). */
+    CHAT_PAGE_MAX_BYTES: 32 * 1024 * 1024,
     SQLITE_CACHE_SIZE_KB: 64_000,
     SQLITE_BUSY_TIMEOUT_MS: 15_000,
     STORY_TTL_MS: 24 * 60 * 60 * 1000,
@@ -78,7 +85,11 @@ const RATE_LIMIT_DEFAULTS = Object.freeze({
     passwordCheck: 5,
     receipt: 120,
     reaction: 120,
-    keyUpload: 30
+    keyUpload: 30,
+    /* Avisos efímeros (escribiendo/grabando/enviando): un frame se reenvía a
+       cada miembro del grupo, así que sin cota una sola cuenta amplificaba su
+       tráfico ×200. */
+    typing: 30
 });
 
 function loadConfig(env = process.env) {
@@ -96,12 +107,15 @@ function loadConfig(env = process.env) {
         messageWindowMs: integerSetting(env, 'MESSAGE_RATE_WINDOW_MS', 1, 365 * 24 * 60 * 60 * 1000),
         maxAudioDurationMs: integerSetting(env, 'MAX_AUDIO_DURATION_MS', 1_000, 60 * 60 * 1000),
         maxHttpBodyBytes: integerSetting(env, 'MAX_HTTP_BODY_BYTES', 1_024, 1024 * 1024 * 1024),
+        maxHttpBodyBytesInFlight: integerSetting(env, 'MAX_HTTP_BODY_BYTES_IN_FLIGHT', 1_024, 4 * 1024 * 1024 * 1024),
+        maxConnections: integerSetting(env, 'MAX_CONNECTIONS', 1, 65535),
         maxMessageDataChars: integerSetting(env, 'MAX_MESSAGE_DATA_CHARS', 1, 1024 * 1024 * 1024),
         maxGalleryItems: integerSetting(env, 'MAX_GALLERY_ITEMS', 2, 100),
         maxGalleryEncodedChars: integerSetting(env, 'MAX_GALLERY_ENCODED_CHARS', 1, 1024 * 1024 * 1024),
         noteTtlMs: integerSetting(env, 'NOTE_TTL_MS', 60_000, 30 * 24 * 60 * 60 * 1000),
         chatPageCacheTtlMs: integerSetting(env, 'CHAT_PAGE_CACHE_TTL_MS', 0, 60 * 60 * 1000),
         chatPageCacheMax: integerSetting(env, 'CHAT_PAGE_CACHE_MAX', 0, 100_000),
+        chatPageMaxBytes: integerSetting(env, 'CHAT_PAGE_MAX_BYTES', 1024, 1024 * 1024 * 1024),
         sqliteCacheSizeKb: integerSetting(env, 'SQLITE_CACHE_SIZE_KB', 1_024, 1_048_576),
         sqliteBusyTimeoutMs: integerSetting(env, 'SQLITE_BUSY_TIMEOUT_MS', 0, 60_000),
         storyTtlMs: integerSetting(env, 'STORY_TTL_MS', 60_000, 30 * 24 * 60 * 60 * 1000),
@@ -190,12 +204,25 @@ function ensureEnvFile(envPath = ENV_PATH, examplePath = ENV_EXAMPLE_PATH) {
     const contenido = fs.readFileSync(examplePath, 'utf8')
         .replace(/^DB_USER=.*$/m, 'DB_USER=' + user)
         .replace(/^DB_PASSWORD=.*$/m, 'DB_PASSWORD=' + pass);
-    /* M14: el fichero lleva la credencial del propietario, así que se escribe
-       con writeSecretFile (temporal 0600 + rename atómico): nunca existe un
-       `.env` legible durante el tiempo que tarda el chmod de después. */
-    const { writeSecretFile } = require('../ops/config/env-writer.js');
-    writeSecretFile(envPath, contenido);
-    return true;
+    /* Claim atómico por hardlink: dos procesos que arrancan a la vez no deben
+       generar DOS credenciales (uno inicializaría la base con una y el .env
+       quedaría con otra → base ilegible). Si otro llegó antes, se usa el suyo. */
+    const tmp = `${envPath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+    try {
+        fs.writeFileSync(tmp, contenido, { mode: 0o600 });
+        try {
+            fs.linkSync(tmp, envPath);
+            return true;
+        } catch (error) {
+            if (error.code === 'EEXIST') return false;
+            /* Sistema sin hardlinks: repliegue al rename atómico de siempre. */
+            const { writeSecretFile } = require('../ops/config/env-writer.js');
+            writeSecretFile(envPath, contenido);
+            return true;
+        }
+    } finally {
+        try { fs.unlinkSync(tmp); } catch { /* ya no está */ }
+    }
 }
 const envCreated = ensureEnvFile();
 

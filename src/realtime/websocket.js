@@ -11,7 +11,7 @@
 const crypto = require('crypto');
 const http = require('http');
 const { originAllowed, requestEncrypted, sessionCookie, sessionFromToken } = require('../auth/sessions.js');
-const { addCall, endUserCalls, hasCall, hasPendingCall, updateCall } = require('../calls/store.js');
+const { addCall, endUserCalls, hasCall, hasPendingCall, updateCall, CALL_TERMINAL_STATES } = require('../calls/store.js');
 const { CONFIG, tlsState } = require('../config.js');
 const { decryptForUser } = require('../crypto/setup.js');
 const { ctxProfile } = require('../crypto/aad.js');
@@ -19,7 +19,7 @@ const { db } = require('../db/database.js');
 const { Stmt } = require('../db/statements.js');
 const { pruneBlobHashes, removeBlobAccess } = require('../db/transactions.js');
 const { readGroup } = require('../groups/store.js');
-const { callOfferLimiter, loginAttempts, profileLimiter, registerAttempts } = require('../http/rate-limit.js');
+const { callOfferLimiter, loginAttempts, profileLimiter, registerAttempts, typingLimiter } = require('../http/rate-limit.js');
 const { notifyUser, pushNameOf, avatarPushUrl } = require('../push/vapid.js');
 const { MAX_BUFFER_BYTES, closeFrame, parseFrames } = require('./frames.js');
 const { acceptHandshake, openFrame } = require('./encrypted.js');
@@ -91,16 +91,33 @@ const wsUpgradeInner = (req, socket) => {
         else if (o.to === u.username) pendingOffers.delete(k);
     }
 
-    let buf = Buffer.alloc(0);
+    /* Buffer de entrada con crecimiento geométrico: concatenar el acumulado
+       con cada segmento TCP era O(n²) con segmentos diminutos (hasta cientos
+       de GB copiados antes del tope de 768 KB). Aquí cada segmento se copia
+       una vez y el buffer solo se realoca duplicándose. */
+    let buf = Buffer.alloc(64 * 1024);
+    let bufLen = 0;
+    const appendIncoming = d => {
+        const needed = bufLen + d.length;
+        if (needed > buf.length) {
+            let cap = buf.length;
+            while (cap < needed) cap *= 2;
+            const next = Buffer.allocUnsafe(cap);
+            buf.copy(next, 0, 0, bufLen);
+            buf = next;
+        }
+        d.copy(buf, bufLen);
+        bufLen = needed;
+    };
     socket.lastSeen = Date.now();
     socket.wsTokens = WS_FRAME_BURST;
     socket.wsRefill = Date.now();
     socket.on('data', d => {
-        buf = Buffer.concat([buf, d]);
+        appendIncoming(d);
         socket.lastSeen = Date.now();
         // Tope de buffer entrante: un frame declarado gigante no puede agotar
         // la memoria del proceso.
-        if (buf.length > MAX_BUFFER_BYTES) {
+        if (bufLen > MAX_BUFFER_BYTES) {
             socket.wsKilled = true; // el resto del buffer ya no se procesa
             try { socket.write(closeFrame(1009, 'buffer excedido')); } catch { }
             try { socket.end(); } catch { }
@@ -108,7 +125,7 @@ const wsUpgradeInner = (req, socket) => {
             backstop.unref?.();
             return;
         }
-        buf = parseFrames(socket, buf, text => {
+        const rest = parseFrames(socket, buf.subarray(0, bufLen), text => {
             if (socket.wsKilled) return; // ya cerrado por flood: ignorar el resto
             const nowT = Date.now();
             // Token bucket por conexión: un flood de frames no puede acaparar
@@ -146,19 +163,32 @@ const wsUpgradeInner = (req, socket) => {
             } else {
                 let parsed; try { parsed = JSON.parse(text); } catch { return; }
                 if (parsed && parsed.type === 'enc') {
-                    if (acceptHandshake(socket, parsed.ephemeral)) wsSend(socket, { type: 'enc-ok' });
+                    /* El saludo llega de la red: una efímera de orden bajo
+                       hacía lanzar a X25519 fuera del try de abajo, y la
+                       excepción dejaba el buffer sin consumir (los frames
+                       anteriores se re-ejecutaban con cada dato nuevo). */
+                    try {
+                        if (acceptHandshake(socket, parsed.ephemeral)) wsSend(socket, { type: 'enc-ok' });
+                    } catch (error) {
+                        console.error('[ws] saludo cifrado inválido:', error && error.message);
+                    }
                     return;
                 }
                 m = parsed;
             }
-            if (!m || !m.type) return;
+            if (!m || typeof m.type !== 'string' || !m.type) return;
             const from = u.username;
             /* Los identificadores que llegan del cliente se usan como claves de
-            consultas y de mensajes: si no son cadenas se descartan aquí,
-            antes de que lleguen a la base de datos. */
-            if (m.to !== undefined && typeof m.to !== 'string') return;
-            if (m.callId !== undefined && typeof m.callId !== 'string') return;
-            if (m.groupId !== undefined && typeof m.groupId !== 'string') return;
+            consultas y de mensajes: si no son cadenas (o son enormes, que
+            llenaría cachés internas) se descartan aquí, antes de tocar la
+            base de datos. */
+            if (m.to !== undefined && (typeof m.to !== 'string' || m.to.length > 128)) return;
+            if (m.callId !== undefined && (typeof m.callId !== 'string' || m.callId.length > 128)) return;
+            if (m.groupId !== undefined && (typeof m.groupId !== 'string' || m.groupId.length > 80)) return;
+            /* Avisos efímeros: freno por cuenta ANTES del fan-out a todos los
+               miembros del grupo y a todas sus conexiones. */
+            if (['typing', 'recording', 'sending', 'group-typing', 'group-recording', 'group-sending'].includes(m.type) &&
+                !typingLimiter.consume(u.id).allowed) return;
             /* El cliente puede dirigirse a un integrante oculto por su alias
             opaco (UUID). Se resuelve a la cuenta canónica solo si la relación
             autoriza el alias; el resto de sitios siguen trabajando con el
@@ -214,6 +244,7 @@ const wsUpgradeInner = (req, socket) => {
             }
             if (m.type === 'call-busy') {
                 if (!hasCall(from, m.to, m.callId)) return;
+                if (isBlockedBy(profiles[from], m.to) || isBlockedBy(profiles[m.to], from)) return;
                 updateCall(from, m.callId, { state: 'busy' });
                 pushName(m.to, { type: 'call-busy', from: publicName(from, m.to), callId: m.callId });
                 return;
@@ -337,8 +368,16 @@ const wsUpgradeInner = (req, socket) => {
                 }
                 return;
             }
+            /* Estado REAL de la llamada de cada extremo (null si no existe o
+               ya terminó). La mera existencia histórica del callId no vale. */
+            const callState = (owner, peer, id) => {
+                const c = (callFiles.get(owner) || []).find(x => x && x.id === id && x.peer === peer);
+                return c && !CALL_TERMINAL_STATES.has(c.state) ? c.state : null;
+            };
+            const callBlocked = peer => isBlockedBy(profiles[from], peer) || isBlockedBy(profiles[peer], from);
             if (m.type === 'call-accept') {
-                if (!hasCall(from, m.to, m.callId)) return;
+                if (callBlocked(m.to)) return;
+                if (callState(from, m.to, m.callId) !== 'calling' || callState(m.to, from, m.callId) !== 'calling') return;
                 pendingOffers.delete(m.to + ':' + m.callId);
                 updateCall(from, m.callId, { state: 'active' });
                 updateCall(m.to, m.callId, { state: 'active' });
@@ -346,7 +385,8 @@ const wsUpgradeInner = (req, socket) => {
                 return;
             }
             if (m.type === 'call-reject' || m.type === 'call-cancel' || m.type === 'call-end') {
-                if (!hasCall(from, m.to, m.callId)) return;
+                if (callBlocked(m.to)) return;
+                if (!callState(from, m.to, m.callId) || !callState(m.to, from, m.callId)) return;
                 pendingOffers.delete(m.to + ':' + m.callId);
                 const state = m.type === 'call-reject' ? 'rejected' : m.type === 'call-cancel' ? 'cancelled' : 'ended';
                 const relay = m.type === 'call-reject' ? 'call-rejected' : m.type === 'call-cancel' ? 'call-cancelled' : 'call-ended';
@@ -358,7 +398,7 @@ const wsUpgradeInner = (req, socket) => {
             if (m.type === 'call-sync') {
                 const own = (callFiles.get(from) || []).find(c => c && c.id === m.callId && c.peer === m.to);
                 const peer = (callFiles.get(m.to) || []).find(c => c && c.id === m.callId && c.peer === from);
-                const active = own && peer && own.state === 'active' && peer.state === 'active';
+                const active = own && peer && own.state === 'active' && peer.state === 'active' && !callBlocked(m.to);
                 push(u, { type: 'call-sync', callId: m.callId, ok: !!active });
                 /* Si la contraparte es quien inició la oferta y su ICE cayó,
                    este aviso le permite renegociar sin que ambos extremos
@@ -367,8 +407,20 @@ const wsUpgradeInner = (req, socket) => {
                 return;
             }
             if (m.type === 'call-sdp' || m.type === 'call-ice' || m.type === 'call-mute' || m.type === 'call-video') {
-                if (!hasCall(from, m.to, m.callId)) return;
-                if (isBlockedBy(profiles[from], m.to) || isBlockedBy(profiles[m.to], from)) return;
+                if (callBlocked(m.to)) return;
+                const ownState = callState(from, m.to, m.callId);
+                const peerState = callState(m.to, from, m.callId);
+                if (!ownState || !peerState) return;
+                /* Los datos de señalización se reenvían al par: se validan
+                   tipo y tamaño para que este relay no sirva de amplificador
+                   ni meta objetos arbitrarios en el cliente ajeno. */
+                if (m.type === 'call-sdp' && (typeof m.sdp !== 'string' || m.sdp.length > 64 * 1024)) return;
+                if (m.type === 'call-ice') {
+                    if (!m.candidate || typeof m.candidate !== 'object' || Array.isArray(m.candidate)) return;
+                    let candidateBytes = 0;
+                    try { candidateBytes = JSON.stringify(m.candidate).length; } catch { return; }
+                    if (candidateBytes > 8 * 1024) return;
+                }
                 if (m.type === 'call-video' && typeof m.videoEnabled !== 'boolean') return;
                 pushName(m.to, {
                     type: m.type,
@@ -394,6 +446,8 @@ const wsUpgradeInner = (req, socket) => {
                 try { socket.destroy(); } catch { }
             }
         });
+        bufLen = rest.length;
+        if (bufLen) rest.copy(buf, 0);
     });
     socket.on('close', () => {
         u.sockets.delete(socket);

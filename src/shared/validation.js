@@ -8,6 +8,7 @@
 'use strict';
 
 const https = require('https');
+const net = require('net');
 const { CONFIG } = require('../config.js');
 
 const USERNAME_RE = /^[a-z0-9_.-]{3,24}$/;
@@ -77,19 +78,24 @@ const validPushEndpoint = raw => {
         host.endsWith('.push.apple.com');
 };
 
-/* IP del cliente tal y como la ve el servidor: la dirección del socket.
+/* IP del cliente para los límites de frecuencia.
  *
- * NO se usa ninguna cabecera (ni `CF-Connecting-IP` ni `X-Forwarded-For`)
- * para los límites de frecuencia. Detrás del túnel toda conexión llega desde
- * loopback, así que confiar en una cabecera "solo desde loopback" equivale a
- * confiar en ella siempre: cualquier cliente que alcance el puerto directamente
- * (la LAN o la propia máquina) rotaría identificadores a voluntad y anularía el
- * límite por IP. La dirección del socket no se puede falsificar.
- *
- * El proxy inverso que necesite identificar al usuario real debe hacerlo con
- * `X-Forwarded-For`, que el servidor registra pero no usa para decidir. */
+ * La base es SIEMPRE la dirección del socket, que no se puede falsificar. La
+ * única excepción es que el par inmediato sea loopback: es el despliegue del
+ * túnel/proxy local documentado, donde todo el tráfico externo llega desde
+ * 127.0.0.1. En ese caso se acepta la cabecera del proxy (CF-Connecting-IP o
+ * el primer X-Forwarded-For): un cliente de la LAN no llega como loopback y
+ * no puede falsificarla. Sin esta excepción, un solo atacante agotaba el cubo
+ * compartido y bloqueaba el login de TODOS los usuarios del túnel. */
 const clientIp = req => {
     const remote = req && req.socket && req.socket.remoteAddress;
+    const loopback = typeof remote === 'string' &&
+        (remote === '127.0.0.1' || remote === '::1' || remote.startsWith('::ffff:127.'));
+    if (loopback) {
+        const forwarded = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
+        const first = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '';
+        if (net.isIP(first)) return first;
+    }
     return typeof remote === 'string' && remote ? remote : 'unknown';
 };
 const NOTE_TTL = CONFIG.noteTtlMs;
