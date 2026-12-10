@@ -15,7 +15,11 @@ test('la encuesta muestra la barra de resultados de la demo', () => {
     assert.match(INDEX, /\.pollHeader \{\s*display: none\s*\}/);
 });
 
-test('una llamada perdida deja un aviso en la conversación', () => {
-    const avisos = INDEX.match(/addSystemEvent\(call\.peer, 'Llamada perdida · '/g) || [];
-    assert.ok(avisos.length >= 2, 'se avisa al cancelar y al perder la llamada');
+test('toda llamada deja un aviso: perdida, rechazada, ocupada o contestada', () => {
+    assert.match(INDEX, /function callChip\(peer, label\)/);
+    assert.match(INDEX, /callChip\(call\.peer, 'Llamada perdida'\)/);
+    assert.match(INDEX, /callChip\(call\.peer, 'Llamada rechazada'\)/);
+    assert.match(INDEX, /callChip\(call\.peer, 'Llamada ocupada'\)/);
+    assert.match(INDEX, /secs \? 'Llamada de ' \+ fmt\(secs\) : 'Llamada perdida'/);
+    assert.match(INDEX, /callDurationChip\(call\);\s*stopCallLocal\(reason\)/);
 });

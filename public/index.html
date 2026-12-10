@@ -26509,6 +26509,7 @@
             function rejectCall() {
                 if (!call) { document.getElementById('callRing').classList.remove('on'); return; }
                 send({ type: 'call-reject', to: call.peer, callId: call.id });
+                callChip(call.peer, 'Llamada rechazada');
                 stopCallLocal();
             }
             function onCallAccepted(m) {
@@ -26553,22 +26554,41 @@
                 if (!call || call.id !== m.callId) return;
                 clearTimeout(call.timeout);
                 document.getElementById('callState').textContent = 'Ocupado';
+                callChip(call.peer, 'Llamada ocupada');
                 send({ type: 'call-cancel', to: call.peer, callId: call.id });
                 setTimeout(() => stopCallLocal(), 1200);
             }
+            /* Una sola entrada por llamada en la conversación, con la misma
+               forma para todos los desenlaces: perdida, rechazada, ocupada o
+               contestada (esta con duración). */
+            function callChip(peer, label) {
+                if (!peer || !label) return;
+                addSystemEvent(peer, label + ' · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+            }
+            function callDurationChip(c) {
+                const secs = c && c.startedAt ? Math.max(0, Math.floor((Date.now() - c.startedAt) / 1000)) : 0;
+                callChip(c && c.peer, secs ? 'Llamada de ' + fmt(secs) : 'Llamada perdida');
+            }
             function onCallRemoteEnd(m) {
                 if (!call || call.id !== m.callId) return;
-                if (m.type === 'call-reject' || m.type === 'call-rejected') { document.getElementById('callState').textContent = 'Rechazada'; setTimeout(() => stopCallLocal(), 900); }
+                if (m.type === 'call-reject' || m.type === 'call-rejected') {
+                    document.getElementById('callState').textContent = 'Rechazada';
+                    callChip(call.peer, 'Llamada rechazada');
+                    setTimeout(() => stopCallLocal(), 900);
+                }
                 else if (m.type === 'call-cancelled') {
                     document.getElementById('callState').textContent = 'Sin respuesta';
-                    if (call.peer) addSystemEvent(call.peer, 'Llamada perdida · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+                    callChip(call.peer, 'Llamada perdida');
                     setTimeout(() => stopCallLocal(), 900);
                 }
                 else if (m.type === 'call-missed') {
-                    if (call.peer) addSystemEvent(call.peer, 'Llamada perdida · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+                    callChip(call.peer, 'Llamada perdida');
                     stopCallLocal();
                 }
-                else stopCallLocal();
+                else {
+                    callDurationChip(call);
+                    stopCallLocal();
+                }
             }
             function setCallStatus(t) {
                 document.getElementById('callState').textContent = t;
@@ -27942,6 +27962,7 @@
             function endCall(reason) {
                 if (!call) return;
                 send({ type: 'call-end', to: call.peer, callId: call.id });
+                callDurationChip(call);
                 stopCallLocal(reason);
             }
             function stopCallLocal(note) {
