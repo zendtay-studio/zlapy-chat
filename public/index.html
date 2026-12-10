@@ -11930,6 +11930,35 @@
                 min-height: 44px
             }
         }
+        /* Fila de lista con acción: en móvil el botón no puede ocupar el
+           ancho de la hoja ni tapar el nombre (Lista negra, solicitudes…). */
+        @media (max-width:768px) {
+            .mList .mRow {
+                gap: 8px
+            }
+
+            .mList .mRow .meta {
+                flex: 1 1 auto;
+                min-width: 0
+            }
+
+            .mList .mRow .meta b {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap
+            }
+
+            .mList .mRow .mBtn {
+                width: auto;
+                flex: 0 0 auto;
+                min-width: 0;
+                max-width: 46%;
+                padding: 8px 12px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap
+            }
+        }
     </style>
     <link rel="stylesheet" href="/css/theme.css">
     <script src="/js/interaction-guard.js" defer></script>
