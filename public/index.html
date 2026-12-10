@@ -1878,6 +1878,8 @@
 
         /* Personas en círculo y grupos en cuadrado redondeado: la forma
            distingue el tipo de chat de un vistazo, como en la demo. */
+        /* Solo el collage real de grupo usa la forma cuadrada: la cabecera de
+           un chat directo reutiliza la clase groupGrid y debe seguir circular. */
         .avatar.groupGrid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -1885,7 +1887,10 @@
             background: #111b21;
             padding: 0;
             overflow: hidden;
-            position: static;
+            position: static
+        }
+
+        .avatar.groupGrid:has(.collage) {
             border-radius: 30%
         }
 
@@ -26567,7 +26572,9 @@
             }
             function callDurationChip(c) {
                 const secs = c && c.startedAt ? Math.max(0, Math.floor((Date.now() - c.startedAt) / 1000)) : 0;
-                callChip(c && c.peer, secs ? 'Llamada de ' + fmt(secs) : 'Llamada perdida');
+                callChip(c && c.peer, secs
+                    ? `Llamada ${c.initiator ? 'saliente' : 'entrante'} de ` + fmt(secs)
+                    : 'Llamada perdida');
             }
             function onCallRemoteEnd(m) {
                 if (!call || call.id !== m.callId) return;

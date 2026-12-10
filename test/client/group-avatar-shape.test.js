@@ -13,7 +13,7 @@ const leer = ruta => fs.readFileSync(path.join(RAIZ, ruta), 'utf8');
 test('contacto circular y grupo en cuadrado redondeado', () => {
     const index = leer('public/index.html');
     assert.match(index, /\.avatar \{[^}]*border-radius: 50%/s);
-    assert.match(index, /\.avatar\.groupGrid \{[^}]*border-radius: 30%/s);
+    assert.match(index, /\.avatar\.groupGrid:has\(\.collage\) \{[^}]*border-radius: 30%/s);
     assert.match(index, /\.avatar\.groupGrid \.collage,\s*\.avatar\.groupGrid>img \{[^}]*border-radius: inherit/s);
 });
 

@@ -20,6 +20,6 @@ test('toda llamada deja un aviso: perdida, rechazada, ocupada o contestada', () 
     assert.match(INDEX, /callChip\(call\.peer, 'Llamada perdida'\)/);
     assert.match(INDEX, /callChip\(call\.peer, 'Llamada rechazada'\)/);
     assert.match(INDEX, /callChip\(call\.peer, 'Llamada ocupada'\)/);
-    assert.match(INDEX, /secs \? 'Llamada de ' \+ fmt\(secs\) : 'Llamada perdida'/);
+    assert.match(INDEX, /Llamada \$\{c\.initiator \? 'saliente' : 'entrante'\} de /);
     assert.match(INDEX, /callDurationChip\(call\);\s*stopCallLocal\(reason\)/);
 });
