@@ -30,7 +30,7 @@
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const { deriveMasterKey, SCRYPT_PARAMS } = require('./kdf.js');
+const { assessPassword, deriveMasterKey, SCRYPT_PARAMS } = require('./kdf.js');
 const { createMessageCrypto } = require('./message-crypto.js');
 const { aadMeta } = require('./aad.js');
 
@@ -156,15 +156,25 @@ function readKdfMaterial(options = {}) {
     if (!rows[META.salt]) return null;
     let params = SCRYPT_PARAMS;
     if (rows[META.params]) {
-        try {
-            const parsed = JSON.parse(rows[META.params]);
-            if (parsed && typeof parsed === 'object') params = { ...SCRYPT_PARAMS, ...parsed };
-        } catch { /* params corruptos: se usan los de por defecto */ }
+        let parsed;
+        try { parsed = JSON.parse(rows[META.params]); } catch { return null; }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        /* `alg` se guarda pero solo scrypt está implementado: otro valor es un
+           formato incompatible, no una credencial incorrecta. */
+        if (parsed.alg !== undefined && parsed.alg !== 'scrypt') return null;
+        const { N, r, p, dkLen } = { ...SCRYPT_PARAMS, ...parsed };
+        /* Parámetros de una BD manipulada: sin rango, un N gigante reserva
+           memoria al arrancar (OOM) y uno diminuto debilita la derivación. */
+        if (!Number.isInteger(N) || N < 16384 || N > 1048576 || (N & (N - 1)) !== 0 ||
+            !Number.isInteger(r) || r < 8 || r > 32 ||
+            !Number.isInteger(p) || p < 1 || p > 4 ||
+            !Number.isInteger(dkLen) || dkLen !== 32) return null;
+        params = { N, r, p, dkLen };
     }
-    let salt;
-    try { salt = Buffer.from(String(rows[META.salt]), 'base64'); }
-    catch { return null; }
-    if (salt.length < 8) return null;
+    /* La sal de este proyecto siempre son 16 bytes: cualquier otra longitud es
+       corrupción, no "credencial incorrecta". */
+    const salt = Buffer.from(String(rows[META.salt]), 'base64');
+    if (salt.length !== 16) return null;
     return { salt, params };
 }
 
@@ -360,6 +370,13 @@ function ensureOwnerCredential(options = {}) {
     if (!credential)
         throw new Error('Falta la credencial del propietario: pon DB_USER y DB_PASSWORD en el .env ' +
             '(o DB_PASSWORD_FILE con la contraseña en un fichero) y arranca el servidor.');
+    /* La contraseña del propietario es la raíz de confianza: si es débil, el
+       coste de scrypt es lo único que separa una copia de la base del texto
+       claro. Se avisa (no se bloquea: bloquear un arranque legítimo sería peor). */
+    const calidad = assessPassword(credential.password);
+    if (calidad.weak)
+        console.warn(`[crypto] AVISO: la credencial del propietario es débil (${calidad.motivo}). ` +
+            'Cámbiala con `npm run owner -- credential`.');
     const material = readKdfMaterial({ dbPath: options.dbPath });
     if (material) {
         const abierto = unlockMasterKey({ ...options, credential });

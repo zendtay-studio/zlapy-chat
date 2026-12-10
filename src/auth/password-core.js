@@ -30,6 +30,13 @@ const ES_BCRYPT = /^\$2[aby]\$\d{2}\$/;
 /* Formato antiguo: scrypt en hex (64 bytes = 128 caracteres). */
 const ES_SCRYPT_HEX = /^[a-f0-9]{128}$/i;
 
+/* Hash señuelo VÁLIDO (60 caracteres, coste 10) para igualar el tiempo de
+   respuesta cuando la cuenta no existe: con un hash mal formado bcrypt
+   devuelve false en ~1 ms y el login se convierte en un oráculo de
+   existencia de cuentas por tiempo. No corresponde a ninguna contraseña
+   real: el valor aleatorio del que salió no se conserva. */
+const DUMMY_BCRYPT_HASH = '$2b$10$cKhykDYrZnrokmCSR5y9POUMX3/0FpCBEfwCut/towC68eAG8IOaG';
+
 /**
  * Deriva el hash de una contraseña con bcrypt.
  *
@@ -79,4 +86,11 @@ function esHashAntiguo(stored) {
     return typeof stored === 'string' && ES_SCRYPT_HEX.test(stored);
 }
 
-module.exports = { hashPassword, verifyPassword, esHashAntiguo, ES_BCRYPT };
+/** ¿El hash es bcrypt con un coste menor al vigente? Se re-hashea al entrar. */
+function needsRehash(stored) {
+    if (typeof stored !== 'string') return false;
+    const match = /^\$2[aby]\$(\d{2})\$/.exec(stored);
+    return !!match && Number(match[1]) < BCRYPT_COST;
+}
+
+module.exports = { hashPassword, verifyPassword, esHashAntiguo, needsRehash, ES_BCRYPT, DUMMY_BCRYPT_HASH };

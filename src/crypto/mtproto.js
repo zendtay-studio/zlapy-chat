@@ -212,7 +212,9 @@ function nextPacketState(authKey) {
     }
     const seq = st.seq;
     const unixtime = BigInt(Math.floor(Date.now() / 1000));
-    const frac = BigInt((seq % 2147483647) * 4 + 1);   // 32 bits bajos no nulos, paridad 1
+    /* Paridad impar SIEMPRE y dentro de 32 bits: con (seq % 2^31)*4 el
+       producto desbordaba e inyectaba bits en la parte de tiempo. */
+    const frac = BigInt((seq % 0x3fffffff) * 2 + 1);
     let msgId = (unixtime << 32n) | frac;
     if (msgId <= msgIdHighWater) msgId = msgIdHighWater + 4n;
     msgIdHighWater = msgId;
@@ -328,11 +330,13 @@ function decrypt(authKey, blob, extraAad = null) {
     if (!timingSafeEqual(computeMsgKeyFromPlaintext(key, plaintext), msgKey)) return null;
 
     /* 4) Cabecera interna: salt / session_id / msg_id / seq_no / length. */
+    if (plaintext.length < 32) return null;
     if (!timingSafeEqual(plaintext.subarray(8, 16), sessionOf(key))) return null;
     const msgId = plaintext.readBigUInt64BE(16);
     if (msgId % 4n === 0n) return null;              // paridad: servidor ⇒ impar
     const msgLen = plaintext.readUInt32BE(28);
     if (msgLen % 4 !== 0) return null;               // length divisible por 4
+    if (msgLen < 8) return null;                     // mínimo: len4 + len4
     if (32 + msgLen > plaintext.length) return null; // nada más allá del buffer
 
     /* 5) Padding de la especificación: 12..1024 bytes. */

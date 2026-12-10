@@ -31,10 +31,11 @@ const bcrypt = require('bcryptjs');
    que encarece una fuerza bruta offline de la credencial del .env. */
 const SCRYPT_PARAMS = Object.freeze({ N: 32768, r: 8, p: 1, dkLen: 32 });
 
-/* Coste de bcrypt para las cuentas de la aplicación. bcryptjs es JS puro: el
-   coste 10 tarda ~130 ms en un portátil y bastante más en un móvil; el 12
-   doblaría el coste sin necesidad para el login diario. */
-const BCRYPT_COST = 10;
+/* Coste de bcrypt para las cuentas de la aplicación. bcryptjs es JS puro y el
+   coste se dobla por cada unidad: 12 es el mínimo recomendable hoy si la base
+   se filtra. El trabajo corre en un worker aparte, y los hashes viejos se
+   re-hashean al entrar (needsRehash). */
+const BCRYPT_COST = 12;
 
 /* El material de la credencial es "usuario\0contraseña": el separador evita
    que ("ab", "c") y ("a", "bc") den el mismo material. */

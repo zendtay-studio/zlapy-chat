@@ -90,6 +90,10 @@ async function verifyPassword(password, stored, salt) {
 
 /** ¿El hash guardado es del formato antiguo (scrypt)? */
 const esHashAntiguo = core.esHashAntiguo;
+/** ¿Hay que re-hashear (coste bcrypt desactualizado)? */
+const needsRehash = core.needsRehash;
+/** Hash señuelo válido para igualar tiempos del login. */
+const DUMMY_BCRYPT_HASH = core.DUMMY_BCRYPT_HASH;
 
 /** Cierra el worker (para los tests y para un apagado limpio). */
 function cerrarWorker() {
@@ -98,4 +102,4 @@ function cerrarWorker() {
     worker = null;
 }
 
-module.exports = { hashPassword, verifyPassword, esHashAntiguo, cerrarWorker };
+module.exports = { hashPassword, verifyPassword, esHashAntiguo, needsRehash, DUMMY_BCRYPT_HASH, cerrarWorker };

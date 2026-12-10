@@ -34,7 +34,9 @@ const DEFAULT_PID_FILE = path.join(ROOT, '.zlapy.pid');
  * distintas (o dos pruebas con `--db` diferentes) no se pisan el candado, y
  * un candado heredado de una base borrada se detecta como huérfano. */
 function lockFilePath(dbPath) {
-    const base = dbPath ? path.resolve(path.dirname(path.dirname(dbPath))) : ROOT;
+    /* Junto a la base (dentro de su directorio de datos), no en el padre: así
+       instalaciones y pruebas con DATA_DIR distintos no comparten candado. */
+    const base = dbPath ? path.dirname(path.resolve(dbPath)) : ROOT;
     return path.join(base, '.zlapy.maint.lock');
 }
 
@@ -79,7 +81,13 @@ function serverIsRunning({ pidFile, dbPath } = {}) {
     if (!Number.isInteger(pid) || pid <= 0) return { vivo: false };
     let cmdline = '';
     try { cmdline = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ').trim(); }
-    catch { return { vivo: false }; }
+    catch {
+        /* Sin /proc (macOS, Windows, contenedores) no se puede verificar la
+           identidad del PID: si el proceso existe se trata como VIVO
+           (fail-closed) en lugar de dejar pasar una operación destructiva. */
+        try { process.kill(pid, 0); return { vivo: true, pid, detalle: 'proceso vivo (identidad no verificable sin /proc)' }; }
+        catch { return { vivo: false, pid, detalle: 'el PID ya no existe' }; }
+    }
     if (!/server\.js|ops\/supervisor\.js/.test(cmdline))
         return { vivo: false, pid, detalle: 'el PID guardado ya no es un servidor de Zlapy' };
     return { vivo: true, pid, detalle: cmdline };
@@ -133,27 +141,31 @@ function acquireMaintenanceLock(options = {}) {
             let anterior = null;
             try { anterior = JSON.parse(fs.readFileSync(ruta, 'utf8')); } catch { anterior = null; }
             // Reentrancia: el candado es de ESTE mismo proceso (la operación
-            // externa llamó a otra que también lo pide). No es un conflicto.
+            // externa llamó a otra que también lo pide). No es un conflicto,
+            // pero solo si el candado sigue siendo de una operación nuestra.
             if (anterior && anterior.pid === process.pid) {
-                if (fd !== null) { try { fs.closeSync(fd); } catch { } fd = null; }
-                return { ruta, soltado: true, release: () => { } };
+                let propio = true;
+                try { propio = /(owner-credentials|reencrypt-master|repair-.*)\.js/.test(fs.readFileSync(`/proc/${process.pid}/cmdline`, 'utf8')); } catch { propio = true; }
+                if (propio) {
+                    if (fd !== null) { try { fs.closeSync(fd); } catch { } fd = null; }
+                    return { ruta, soltado: true, release: () => { } };
+                }
             }
-            /* Dueño vivo: se acepta SOLO si el proceso sigue existiendo Y es
-               uno de los nuestros. Un PID reciclado por otro programa no debe
-               bloquear una operación legítima (y un candado de una base
-               borrada, tampoco). */
+            /* Dueño: solo se limpia si el proceso YA NO EXISTE. Antes se
+               borraba cuando su cmdline no casaba con la allowlist, lo que
+               rompía candados VIVOS de lanzamientos por wrapper/pm2/script
+               futuro (dos re-cifrados en paralelo = base corrupta). */
             let duenio = 'otro proceso';
             if (anterior && Number.isInteger(anterior.pid)) {
-                const cmdline = (() => {
-                    try { return fs.readFileSync(`/proc/${anterior.pid}/cmdline`, 'utf8'); } catch { return ''; }
-                })();
-                if (!/(owner-credentials|reencrypt-master|repair-.*)\.js/.test(cmdline)) {
-                    // Candado huérfano (el dueño murió o su PID se recicló):
-                    // se limpia y se reintenta una vez.
+                let vivo = false;
+                try { process.kill(anterior.pid, 0); vivo = true; } catch { vivo = false; }
+                if (!vivo) {
                     try { fs.unlinkSync(ruta); } catch { /* otro lo borró primero */ }
                     return acquireMaintenanceLock(options);
                 }
-                duenio = `pid ${anterior.pid}${anterior.etiqueta ? ` (${anterior.etiqueta})` : ''}`;
+                let nuestro = false;
+                try { nuestro = /(owner-credentials|reencrypt-master|repair-.*)\.js/.test(fs.readFileSync(`/proc/${anterior.pid}/cmdline`, 'utf8')); } catch { nuestro = false; }
+                duenio = `pid ${anterior.pid}${anterior.etiqueta ? ` (${anterior.etiqueta})` : ''}${nuestro ? '' : ' (identidad no verificable)'}`;
             }
             throw new Error(`Hay otra operación de mantenimiento en curso (${duenio}). ` +
                 'Espera a que termine antes de lanzar esta.');
@@ -206,6 +218,7 @@ function writePidFile(ruta, pid) {
 
 module.exports = {
     DEFAULT_PID_FILE,
+    lockFilePath,
     resolvePidFile,
     serverIsRunning,
     assertServerStopped,

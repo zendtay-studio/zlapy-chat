@@ -545,7 +545,9 @@ function createHandler(dbs, config = {}) {
         }
 
         const url = new URL(req.url || '/', 'http://localhost');
-        const pathname = decodeURIComponent(url.pathname);
+        let pathname;
+        try { pathname = decodeURIComponent(url.pathname); }
+        catch { return sendError(res, 400, 'ruta malformada'); }
 
         // Estáticos (HTML/CSS/JS): sin datos, quedan abiertos para que el
         // navegador pueda cargarlos sin el token.

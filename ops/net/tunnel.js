@@ -120,10 +120,19 @@ const child = spawn('cloudflared', args, {
 const { StringDecoder } = require('node:string_decoder');
 const makeRedactor = () => {
     const decoder = new StringDecoder('utf8');
+    /* El token puede venir PARTIDO entre dos chunks: se retiene el sufijo que
+       podría ser su principio y se redacta junto con el siguiente trozo. */
+    let pending = '';
     return chunk => {
-        const text = decoder.write(chunk);
+        const text = pending + decoder.write(chunk);
         if (!text) return null;
-        return Buffer.from(text.split(token).join('***'), 'utf8');
+        let safe = text;
+        pending = '';
+        for (let k = Math.min(token.length - 1, text.length); k > 0; k--) {
+            if (text.endsWith(token.slice(0, k))) { pending = text.slice(-k); safe = text.slice(0, -k); break; }
+        }
+        if (!safe) return null;
+        return Buffer.from(safe.split(token).join('***'), 'utf8');
     };
 };
 if (child.stdout) {
@@ -157,9 +166,12 @@ child.on('exit', (code, signal) => {
     process.exit(signal ? 1 : (code === null ? 1 : code));
 });
 
-// Las señales se propagan al túnel para que no quede huérfano.
-for (const signal of ['SIGINT', 'SIGTERM']) {
+// Las señales se propagan al túnel para que no quede huérfano. SIGHUP
+// también: sin manejador, la terminal cerrada mataba el proceso sin limpiar el
+// fichero del token.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(signal, () => {
+        cleanupTokenFile();
         try { child.kill(signal); } catch (e) { /* ya salió */ }
     });
 }

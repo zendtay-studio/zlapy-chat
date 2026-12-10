@@ -500,6 +500,15 @@ function cmdExportKit(ctx, args) {
         return true;
     };
     copiar(ctx.envPath, 'credencial.env');
+    /* Si la contraseña vive en DB_PASSWORD_FILE (fuera del .env), el kit
+       debe llevarla o las bases no se abren tras un desastre. */
+    let passwordFile = '';
+    try {
+        const match = fs.readFileSync(ctx.envPath, 'utf8').match(/^[ \t]*DB_PASSWORD_FILE[ \t]*=[ \t]*(.*)$/m);
+        const raw = match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
+        if (raw) passwordFile = path.isAbsolute(raw) ? raw : path.join(ROOT, raw);
+    } catch { /* sin .env legible: no hay credencial que copiar */ }
+    if (passwordFile) copiar(passwordFile, 'credencial-password.txt');
     copiar(ctx.dbPath, path.basename(ctx.dbPath));
     copiar(ctx.blobPath, path.basename(ctx.blobPath));
     for (const sufijo of ['-wal', '-shm']) {

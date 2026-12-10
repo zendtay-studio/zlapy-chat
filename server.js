@@ -65,6 +65,19 @@ installProcessGuards();
 
 const { DATA, DB_PATH, BLOB_DB_PATH, ROOT } = require('./src/config.js');
 
+/* Si hay una operación de mantenimiento en curso (rotación de credencial,
+   reparación), no se arranca: el proceso seguiría usando la llave vieja en
+   memoria mientras la base se re-cifra con la nueva. Código 78 = error de
+   configuración: el supervisor no reintenta. */
+const { lockFilePath } = require('./ops/runtime/server-gate.js');
+if (fs.existsSync(lockFilePath(DB_PATH))) {
+    console.error('');
+    console.error('[maint] Hay una operación de mantenimiento en curso (.zlapy.maint.lock).');
+    console.error('  Espera a que termine (o elimina el candado si sabes que quedó huérfano) y vuelve a arrancar.');
+    console.error('');
+    process.exit(78);
+}
+
 const { Stmt } = require('./src/db/statements.js');
 const { db } = require('./src/db/database.js');
 

@@ -46,8 +46,12 @@ const messageCrypto = createMessageCrypto(masterKey.export(), {
     // (p. ej. antes del primer mensaje); ya NO es una segunda firma válida
     // para verificación cuando la auth_key existe.
     signingKeyFor: userId => {
-        const rec = authKeyRecord(userId);
-        return rec ? rec.key : masterKey.export();
+        const estado = authKeyState(userId);
+        if (estado.state === 'ok') return estado.record.key;
+        /* Fila presente pero ILEGIBLE: no se degrada en silencio a firmar con
+           la maestra (cambiaría la identidad de firma sin avisar). */
+        if (estado.state === 'ilegible') throw new AuthKeyUnreadableError(userId);
+        return masterKey.export();
     }
 });
 

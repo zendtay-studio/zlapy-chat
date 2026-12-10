@@ -98,7 +98,7 @@ function newSession(user, ttlMs = TOKEN_TTL_MS) {
    siga vigente (eso lo hace sessionFromToken, que necesita la cuenta). */
 function decodeToken(token) {
     try {
-        const payload = jwt.verify(String(token || ''), TOKEN_SECRET, { algorithms: ['HS256'], clockTolerance: 30 });
+        const payload = jwt.verify(String(token || ''), TOKEN_SECRET, { algorithms: ['HS256'], issuer: TOKEN_ISSUER, clockTolerance: 30 });
         if (!payload || typeof payload !== 'object') return null;
         if (typeof payload.sub !== 'string' || !payload.sub ||
             typeof payload.checksum !== 'string' || !payload.checksum ||
@@ -162,9 +162,13 @@ function sessionUserFromCookie(req, name) {
 function cookieValue(req, name) {
     const raw = req.headers.cookie || '';
     const prefix = name + '=';
-    const entry = raw.split(';').map(v => v.trim()).find(v => v.startsWith(prefix));
-    if (!entry) return '';
-    try { return decodeURIComponent(entry.slice(prefix.length)); } catch { return ''; }
+    /* Si llegan VARIAS cookies con el mismo nombre (una del dominio propio y
+       otra fijada por un subdominio hermano con Domain amplio), no se elige
+       ninguna: la petición se trata como anónima. Antes ganaba la primera,
+       que es justo la que puede fijar un atacante. */
+    const matches = raw.split(';').map(v => v.trim()).filter(v => v.startsWith(prefix));
+    if (matches.length !== 1) return '';
+    try { return decodeURIComponent(matches[0].slice(prefix.length)); } catch { return ''; }
 }
 const SESSION_COOKIE_NAME = 'zlapy_session';
 const ACCOUNT_COOKIE_PREFIX = 'zlapy_account_';

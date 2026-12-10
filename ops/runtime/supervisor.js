@@ -309,7 +309,7 @@ function handleChildMessage(msg, pid) {
     if (!msg || typeof msg !== 'object' || !child || child.pid !== pid) return;
     if (msg.t === 'ready') {
         const port = Number.parseInt(msg.port, 10);
-        if (Number.isInteger(port) && port > 0) markChildPort(pid, port);
+        if (Number.isInteger(port) && port > 0 && port <= 65535) markChildPort(pid, port);
     } else if (msg.t === 'hb') {
         lastHeartbeat = Date.now();
     } else if (msg.t === 'deps-missing') {

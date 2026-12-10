@@ -96,7 +96,7 @@ function loadCheck(deps) {
  * @returns {{ok: boolean, enginesOk: boolean, missing: Array<{name: string, why: string}>}}
  */
 function verifyDeps({ deps = dependencies, deep = false } = {}) {
-    const enginesOk = minNodeMajor === 0 || process.versions.node.split('.')[0] >= String(minNodeMajor);
+    const enginesOk = minNodeMajor === 0 || Number(process.versions.node.split('.')[0]) >= minNodeMajor;
     const missing = [];
     for (const dep of deps) {
         if (!dirExiste(dep)) missing.push({ name: dep, why: 'no está en node_modules' });

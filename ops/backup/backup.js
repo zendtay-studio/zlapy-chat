@@ -33,10 +33,13 @@ const BACKUP_DIR_MODE = 0o700;
 const BACKUP_FILE_MODE = 0o600;
 
 // `mkdirSync` sólo aplica `mode` al crear el directorio (si ya existe
-// conserva el suyo), y el umask puede recortarlo: se fuerza con chmod.
+// conserva el suyo), y el umask puede recortarlo: se fuerza con chmod SOLO si
+// lo acabamos de crear. Un chmod incondicional a un directorio preexistente
+// (p. ej. uno compartido por otro servicio) lo dejaría inaccesible sin aviso.
 function ensurePrivateDirectory(dir) {
+    const existed = fs.existsSync(dir);
     fs.mkdirSync(dir, { recursive: true, mode: BACKUP_DIR_MODE });
-    try { fs.chmodSync(dir, BACKUP_DIR_MODE); } catch (e) { /* best-effort */ }
+    if (!existed) { try { fs.chmodSync(dir, BACKUP_DIR_MODE); } catch (e) { /* best-effort */ } }
 }
 
 // Los ficheros que crea `db.backup()` nacen con el modo por defecto del
@@ -70,6 +73,20 @@ function copiarCredencial() {
     const target = path.join(dest, 'credencial.env');
     fs.copyFileSync(ENV_PATH, target);
     restrictFile(target);
+    /* La contraseña puede vivir fuera del .env (DB_PASSWORD_FILE): sin ese
+       fichero el respaldo no abre las bases. */
+    let passwordFile = '';
+    try {
+        const match = fs.readFileSync(ENV_PATH, 'utf8').match(/^[ \t]*DB_PASSWORD_FILE[ \t]*=[ \t]*(.*)$/m);
+        const raw = match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
+        if (raw) passwordFile = path.isAbsolute(raw) ? raw : path.join(ROOT, raw);
+    } catch { /* sin .env legible: ya se avisó arriba */ }
+    if (passwordFile) {
+        const destinoPassword = path.join(dest, 'credencial-password.txt');
+        fs.copyFileSync(passwordFile, destinoPassword);
+        restrictFile(destinoPassword);
+        console.log('[backup] credencial-password.txt: OK (DB_PASSWORD_FILE)');
+    }
     console.log('[backup] credencial.env: OK (la credencial del propietario)');
 }
 

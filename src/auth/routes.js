@@ -10,7 +10,7 @@
 
 const crypto = require('crypto');
 const { ACCOUNT_COOKIE_PREFIX, accountCookieName, accountCookies, clearCookie, clearSessionCookie, createLinkedAccountSession, createSession, sessionCookie, sessionFromToken, sessionUser, setAccountSessionCookie } = require('./sessions.js');
-const { esHashAntiguo, hashPassword, verifyPassword } = require('./password.js');
+const { DUMMY_BCRYPT_HASH, esHashAntiguo, hashPassword, needsRehash, verifyPassword } = require('./password.js');
 const { Stmt } = require('../db/statements.js');
 const { keyUploadLimiter, loginAttempts, registerAttempts } = require('../http/rate-limit.js');
 const { json } = require('../http/responses.js');
@@ -107,8 +107,8 @@ function postKey(req, res, url, data, actor) {
 }
 
 async function postAuthRegister(req, res, url, data, actor) {
-    // El registro ejecuta scrypt por petición: sin cota es un
-    // DoS de CPU y una fábrica de cuentas basura. El contador usa la IP del
+    // El registro hashea la contraseña (bcrypt, en un worker): sin cota es
+    // un DoS de CPU y una fábrica de cuentas basura. El contador usa la IP del
     // socket (no una cabecera) y se complementa con uno global, para que rotar
     // direcciones no sirva de nada.
     const regIp = clientIp(req);
@@ -210,7 +210,7 @@ async function postAuthLogin(req, res, url, data, actor) {
     let valid = false;
     if (user && typeof data.password === 'string' && data.password.length <= 128)
         valid = await verifyPassword(data.password, user.passwordHash, user.passwordSalt);
-    else await verifyPassword('invalid-password', '$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidinv', '');
+    else await verifyPassword('invalid-password', DUMMY_BCRYPT_HASH, '');
     if (!valid) {
         // Se registra el fallo y se FRENA el siguiente intento de este cubo.
         const entry = acct && acct.until > now ? acct : { count: 0, until: now + LOGIN_WINDOW_MS };
@@ -235,7 +235,7 @@ async function postAuthLogin(req, res, url, data, actor) {
     /* Migración perezosa del formato: las cuentas viejas guardan el hash en
        scrypt; al entrar bien se re-hashean con bcrypt y la columna de sal
        queda vacía (bcrypt lleva la sal dentro). */
-    if (valid && esHashAntiguo(user.passwordHash)) {
+    if (valid && (esHashAntiguo(user.passwordHash) || needsRehash(user.passwordHash))) {
         try {
             const nuevoHash = await hashPassword(data.password);
             user.passwordHash = nuevoHash;
@@ -270,7 +270,7 @@ async function postAuthAddAccount(req, res, url, data, actor) {
     const password = typeof data.password === 'string' ? data.password : '';
     const valid = user && password.length <= 128
         ? await verifyPassword(password, user.passwordHash, user.passwordSalt)
-        : (await verifyPassword('invalid-password', '$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidinv', ''), false);
+        : (await verifyPassword('invalid-password', DUMMY_BCRYPT_HASH, ''), false);
     if (!valid) {
         const entry = acct && acct.until > now ? acct : { count: 0, until: now + LOGIN_WINDOW_MS };
         entry.count++;
@@ -381,15 +381,11 @@ function postAuthAccountRemove(req, res, url, data, actor) {
     if (req.authUser.id === accountIdV)
         return json(res, 400, { error: 'No puedes quitar la cuenta que estás usando.' });
     const token = sessionCookie(req, accountCookieName(accountIdV));
-    if (token) {
-        /* Sin almacén no se puede revocar SOLO este token: se limpia la
-           cookie del navegador. El token sigue válido hasta caducar si una
-           copia lo conserva (mismo riesgo que toda app tolera con cookies
-           duplicadas); la ventana se cierra de golpe con un cambio de
-           contraseña, que rota el rid de la cuenta (el logout ya no rota:
-           es local a un navegador). */
-        const user = users.get(accountIdV);
-        if (user) for (const s of [...user.sockets]) if (s.authToken === token) { try { s.destroy(); } catch { } }
+    const linked = token ? sessionFromToken(token) : null;
+    if (linked && linked.id === accountIdV) {
+        /* Solo se destruyen los sockets autenticados con ESTE token de la
+           cuenta que se desvincula (no los de otra cuenta por un id ajeno). */
+        for (const s of [...(linked.sockets || [])]) if (s.authToken === token) { try { s.destroy(); } catch { } }
     }
     clearCookie(res, req, accountCookieName(accountIdV));
     return json(res, 200, { ok: true });
