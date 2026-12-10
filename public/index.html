@@ -16375,6 +16375,15 @@
                 if (activeGroup.writePolicy === 'admins') return false;
                 return policy !== 'admins';
             }
+            /* Permisos del modelador en el grupo activo (el admin los tiene
+               todos). `modPerms` trae los del propio usuario cuando es modelador. */
+            function groupCanModerate(perm) {
+                if (!activeGroup) return false;
+                if ((activeGroup.admins || []).includes(me.username)) return true;
+                if (!(activeGroup.moderators || []).includes(me.username)) return false;
+                const permisos = (activeGroup.modPerms || {})[me.username];
+                return Array.isArray(permisos) && permisos.includes(perm);
+            }
             function syncGroupMentionOptions() {
                 const list = document.getElementById('groupMentionSuggestions');
                 if (!list) return;
@@ -16573,7 +16582,7 @@
             async function addMembersFlow() {
                 if (!activeGroup) return;
                 const gid = activeGroup.id;
-                if (activeGroup.addPolicy !== 'all' && !activeGroup.admins.includes(me.username)) { debugToast('Solo los administradores del grupo pueden añadir participantes.'); return; }
+                if (activeGroup.addPolicy !== 'all' && activeGroup.addPolicy !== 'request' && !activeGroup.admins.includes(me.username)) { debugToast('Solo los administradores del grupo pueden añadir participantes.'); return; }
                 const sel = await groupPickerModal('Añadir participantes', 'Añadir');
                 /* Cancelar (o nadie seleccionado): se queda EN EL CHAT. Antes
                    navegaba a los detalles del grupo, que no es adonde el
@@ -17303,7 +17312,7 @@
                     const isAdmin = (group.admins || []).includes(me.username);
                     addOption('info', 'Información del grupo', false, 'info');
                     if (isAdmin || group.editPolicy === 'all') addOption('settings', 'Configuración del grupo', false, 'settings');
-                    if (isAdmin || group.addPolicy === 'all') addOption('add', 'Añadir participantes', false, 'userPlus');
+                    if (isAdmin || group.addPolicy === 'all' || group.addPolicy === 'request') addOption('add', 'Añadir participantes', false, 'userPlus');
                     addOption('share', 'Compartir grupo', false, 'share');
                     addOption('leave', 'Salir del grupo', true, 'logout');
                 } else {
@@ -19657,7 +19666,7 @@
                        ajeno solo para mí); en grupo, lo propio o —siendo
                        admin— cualquiera. */
                     if (activeKind === 'group' && activeGroup)
-                        return m.mine || activeGroup.admins.includes(me.username);
+                        return m.mine || groupCanModerate('delete');
                     return true;
                 });
                 const del = document.getElementById('selDel');
@@ -19680,7 +19689,7 @@
             }
             async function borrarSeleccion() {
                 const enGrupo = activeKind === 'group' && activeGroup;
-                const isAdmin = enGrupo && activeGroup.admins.includes(me.username);
+                const puedeBorrarAjenos = enGrupo && groupCanModerate('delete');
                 const sel = [...selSet]
                     .map(id => convList().find(x => x.id === id))
                     .filter(m => m && seleccionable(m));
@@ -19689,7 +19698,7 @@
                      (/msg/delete responde scope:'me' y no emite aviso).
                    · Grupo: propio o admin → para todos; un mensaje ajeno
                      sin ser admin no se puede quitar (el servidor da 403). */
-                const borrables = enGrupo ? sel.filter(m => m.mine || isAdmin) : sel;
+                const borrables = enGrupo ? sel.filter(m => m.mine || puedeBorrarAjenos) : sel;
                 const fuera = sel.length - borrables.length;
                 if (!borrables.length) return;
                 const key = enGrupo ? activeGroup.id : active;
@@ -19919,7 +19928,7 @@
             function abrirMenuMensaje(id, x, y) {
                 menuMsg = id;
                 const inGroup = activeKind === 'group' && activeGroup;
-                const isAdmin = inGroup && activeGroup.admins.includes(me.username);
+                const puedeBorrarAjenos = inGroup && groupCanModerate('delete');
                 const m0 = convList().find(x => x.id === menuMsg);
                 const reactionTargetId = menuMsg;
                 const permsPeer = (profilesCache[m0 ? m0.peer : ''] || {}).permisos || {};
@@ -19952,7 +19961,7 @@
                     items.push(m0.mine
                         ? { id: 'delete', label: 'Eliminar', icon: 'trash', danger: true }
                         : { id: 'delete-me', label: 'Eliminar para mí', icon: 'trash', danger: true });
-                else if (inGroup && m0 && (m0.mine || isAdmin))
+                else if (inGroup && m0 && (m0.mine || puedeBorrarAjenos))
                     items.push({ id: 'delete', label: 'Eliminar para todos', icon: 'trash', danger: true });
                 ZlapyPopMenu.open({
                     x, y,
@@ -25076,6 +25085,7 @@
                 { key: 'historias', label: 'Mis historias', sub: 'Quién puede ver mis historias' },
                 { key: 'llamadas', label: 'Quién puede llamarme', sub: 'Quién puede llamarme' },
                 { key: 'mensajes', label: 'Quién puede escribirme', sub: 'Quién puede enviarme mensajes' },
+                { key: 'grupos', label: 'Quién puede añadirme a grupos', sub: 'Quién puede meterte en un grupo sin tu permiso' },
                 { key: 'compartir', label: 'Compartir', sub: 'Quién puede reenviar lo que envío' }
             ];
             const ADD_ME_ROW_IN = { key: 'agregarme', label: 'Quién puede agregarme', sub: 'Quién puede agregarme a sus contactos' };
@@ -25085,6 +25095,7 @@
                 descripcion: { mode: 'server', users: [] }, online: { mode: 'contacts', users: [] },
                 historias: { mode: 'contacts', users: [] }, llamadas: { mode: 'contacts', users: [] },
                 mensajes: { mode: 'contacts', users: [] }, compartir: { mode: 'contacts', users: [] },
+                grupos: { mode: 'contacts', users: [] },
                 lecturas: { mode: 'server', users: [] }, usuario: { mode: 'server', users: [] }
             };
             function privResumen(k) {
@@ -25149,7 +25160,7 @@
                     return;
                 }
                 let lista = misContactos();
-                const sel = await pickPrivacyContacts(mode, lista, [], 'Se aplica a los 8 ajustes y solo puede elegir contactos aceptados.');
+                const sel = await pickPrivacyContacts(mode, lista, [], 'Se aplica a todos los ajustes de privacidad y solo puede elegir contactos aceptados.');
                 if (sel === null) return;
                 {
                     for (const row of PRIV_ROWS_IN) settingsPriv[row.key] = { mode, users: sel.slice() };

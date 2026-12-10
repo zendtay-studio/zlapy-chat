@@ -248,6 +248,7 @@
                                 <div class="info-label"><b>Añadir miembros</b><span>Quién puede invitar a otras personas</span></div>
                                 <div class="seg" role="group" aria-label="Quién puede añadir miembros">
                                     <button type="button" data-value="all">Todos</button>
+                                    <button type="button" data-value="request">Con aprobación</button>
                                     <button type="button" data-value="admins">Solo admins</button>
                                 </div>
                             </div>
@@ -264,6 +265,10 @@
                                     <button type="button" data-value="all">Todos</button>
                                     <button type="button" data-value="admins">Solo admins</button>
                                 </div>
+                            </div>
+                            <div class="info-row" id="banListRow" hidden>
+                                <div class="info-label"><b>Lista negra</b><span>Expulsados que no pueden volver a unirse</span></div>
+                                <button class="mBtn sec" id="banListBtn" type="button">Ver</button>
                             </div>
                             <p class="info-note" id="infoNote" hidden>Solo los administradores pueden cambiar estos ajustes.</p>
                         </div>

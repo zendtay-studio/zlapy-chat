@@ -386,7 +386,9 @@
       mensajes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16v11H9l-5 4V5z"/></svg>',
       compartir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 9V5l-7 7 7 7v-4c5 0 8.5 1.6 11 5-1-5-4-10-11-11z"/></svg>',
       online: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>',
-      lecturas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>'
+      lecturas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/></svg>',
+      usuario: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M4 20c0-3.9 3.6-6 8-6s8 2.1 8 6"/><path d="M17.5 4.5h4"/></svg>',
+      grupos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="17" cy="9" r="2.3"/><path d="M17 14c2.8 0 4.5 1.5 4.5 4"/></svg>'
     };
     const ROWS = [
       { key: 'foto', label: 'Foto de perfil', sub: 'Quién puede ver mi foto' },
@@ -398,6 +400,7 @@
       { key: 'historias', label: 'Mis historias', sub: 'Quién puede ver mis historias' },
       { key: 'llamadas', label: 'Quién puede llamarme', sub: 'Quién puede llamarme' },
       { key: 'mensajes', label: 'Quién puede escribirme', sub: 'Quién puede enviarme mensajes' },
+      { key: 'grupos', label: 'Quién puede añadirme a grupos', sub: 'Quién puede meterte en un grupo sin tu permiso' },
       { key: 'compartir', label: 'Compartir', sub: 'Quién puede reenviar lo que envío' }
     ];
     const PRIVACY_MODES = [['server', 'Todos'], ['contacts', 'Contactos'], ['nobody', 'Nadie'], ['only', 'Solo…'], ['except', 'Excepto…']];
@@ -405,6 +408,7 @@
       foto: { mode: 'server', users: [] }, nota: { mode: 'contacts', users: [] }, descripcion: { mode: 'server', users: [] },
       online: { mode: 'contacts', users: [] }, lecturas: { mode: 'server', users: [] }, usuario: { mode: 'server', users: [] },
       historias: { mode: 'contacts', users: [] }, llamadas: { mode: 'contacts', users: [] }, mensajes: { mode: 'contacts', users: [] },
+      grupos: { mode: 'contacts', users: [] },
       compartir: { mode: 'contacts', users: [] }
     };
     const ADD_ME_ROW = { key: 'agregarme', label: 'Quién puede agregarme', sub: 'Quién puede agregarme a sus contactos' };
@@ -426,7 +430,7 @@
         + `<div class="quickBar">${PRIVACY_MODES.map(([mode, label]) => `<button title="${mode === 'server' ? 'Todos los usuarios del servidor' : mode === 'contacts' ? 'Solo mis contactos aceptados' : label}" class="${quick === mode ? 'on' : ''}" onclick="applyAll('${mode}')">${label}</button>`).join('')}</div>
       <div class="quickHint">“Todos” incluye todas las cuentas del servidor; “Contactos” solo incluye contactos aceptados. “Solo” y “Excepto” se aplican a tus contactos.</div>`
         + ROWS.map(r =>
-          `<div class="row" onclick="editRow('${r.key}')"><div class="pic">${ICONS[r.key]}</div><div class="meta"><b>${r.label}</b><span>${resumen(r.key)}</span></div><span class="chev">›</span></div>`
+          `<div class="row" onclick="editRow('${r.key}')"><div class="pic">${ICONS[r.key] || ICONS.foto}</div><div class="meta"><b>${r.label}</b><span>${resumen(r.key)}</span></div><span class="chev">›</span></div>`
         ).join('')
         + `<div class="row" onclick="editRow('${ADD_ME_ROW.key}')"><div class="pic">${ICONS.foto}</div><div class="meta"><b>${ADD_ME_ROW.label}</b><span>${resumenAgregarme()}</span></div><span class="chev">›</span></div>`;
       document.getElementById('main').innerHTML += `<div class="row" onclick="editRow('blocked')"><div class="pic">${ICONS.foto}</div><div class="meta"><b>Contactos bloqueados</b><span>Ver y desbloquear cuentas</span></div><span class="chev">›</span></div>`;
@@ -451,7 +455,7 @@
     }
     function paintGlobalPicker() {
       const mode = pickMode;
-      showPickerModal(mode, [], 'Se aplica a los 8 ajustes y solo puede elegir contactos aceptados.').then(selected => {
+      showPickerModal(mode, [], 'Se aplica a todos los ajustes de privacidad y solo puede elegir contactos aceptados.').then(selected => {
         if (selected === null) { pickMode = null; return; }
         pickSel = selected;
         applyGlobalPick();

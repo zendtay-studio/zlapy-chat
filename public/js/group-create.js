@@ -677,7 +677,7 @@
             state.loadError = false;
             renderPreferences();
             renderContentPolicy();
-            syncDescriptionToggle();
+            syncDescription();
             updateSummary();
         } catch (error) {
             console.error('[grupo] No se pudo cargar el grupo para editar:', error);

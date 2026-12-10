@@ -36,7 +36,7 @@ test('el aviso de lista vacía no se muestra cuando hay integrantes', () => {
 });
 
 test('Añadir respeta la política del grupo, no solo el rol', () => {
-    assert.match(JS, /function canAdd\(\)\s*\{\s*return Boolean\(state\.group && \(state\.group\.addPolicy === 'all' \|\| isAdmin\(\)\)\)/);
+    assert.match(JS, /function canAdd\(\)\s*\{\s*return Boolean\(state\.group && \(\['all', 'request'\]\.includes\(state\.group\.addPolicy\) \|\| isAdmin\(\)\)\)/);
 });
 
 test('la portada es compacta y las acciones son tarjetas', () => {

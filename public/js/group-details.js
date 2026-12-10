@@ -40,6 +40,8 @@
         infoDetails: document.getElementById('infoDetails'),
         infoSummary: document.getElementById('infoSummary'),
         infoNote: document.getElementById('infoNote'),
+        banListRow: document.getElementById('banListRow'),
+        banListBtn: document.getElementById('banListBtn'),
         requestsCard: document.getElementById('requestsCard'),
         requestCount: document.getElementById('requestCount'),
         requestList: document.getElementById('requestList'),
@@ -181,8 +183,26 @@
         return Boolean(target && state.group && (state.group.admins || []).includes(target));
     }
 
+    function isModerator(username) {
+        const target = username || (state.me && state.me.username);
+        return Boolean(target && state.group && (state.group.moderators || []).includes(target));
+    }
+
+    /* Permisos del modelador actual (el admin los tiene todos). */
+    function myModPerms() {
+        if (!state.group || !state.me) return [];
+        const permisos = (state.group.modPerms || {})[state.me.username];
+        return Array.isArray(permisos) ? permisos : [];
+    }
+
+    function canModerate(perm) {
+        if (!state.group) return false;
+        if (isAdmin()) return true;
+        return isModerator() && myModPerms().includes(perm);
+    }
+
     function canAdd() {
-        return Boolean(state.group && (state.group.addPolicy === 'all' || isAdmin()));
+        return Boolean(state.group && (['all', 'request'].includes(state.group.addPolicy) || isAdmin()));
     }
 
     function canEdit() {
@@ -544,6 +564,7 @@
         refs.infoSummary.textContent =
             `${activeLabel('visibility')} · ${activeLabel('join')} · ${activeLabel('write') === 'Todos' ? 'Todos escriben' : 'Solo admins escriben'}`;
         refs.infoNote.hidden = isAdmin();
+        if (refs.banListRow) refs.banListRow.hidden = !canModerate('ban');
     }
 
     async function updateInfoPolicy(key, value) {
@@ -552,15 +573,22 @@
         await groupAction({ [field]: value }, 'Permisos actualizados.');
     }
 
+    function memberRank(username) {
+        if ((state.group.admins || []).includes(username)) return 0;
+        if ((state.group.moderators || []).includes(username)) return 1;
+        return 2;
+    }
+
     function memberSort(left, right) {
-        const leftAdmin = (state.group.admins || []).includes(left) ? 0 : 1;
-        const rightAdmin = (state.group.admins || []).includes(right) ? 0 : 1;
-        if (leftAdmin !== rightAdmin) return leftAdmin - rightAdmin;
+        const diff = memberRank(left) - memberRank(right);
+        if (diff) return diff;
         return displayName(left).localeCompare(displayName(right), 'es', { sensitivity: 'base' });
     }
 
     function memberRow(username) {
         const admin = (state.group.admins || []).includes(username);
+        const moderator = !admin && (state.group.moderators || []).includes(username);
+        const modLevel = moderator ? Number((state.group.modLevels || {})[username]) || 0 : 0;
         const contact = contactByUsername(username);
         const presence = contact ? presenceText(contact) : '';
         const subtitle = [(usuarioOculto(username) ? '' : '@' + username), presence].filter(Boolean).join(' · ');
@@ -569,7 +597,7 @@
             <span class="person-copy">
                 <span class="person-name">
                     <b>${escapeHtml(displayName(username))}</b>
-                    ${admin ? '<span class="tag admin">Admin</span>' : ''}
+                    ${admin ? '<span class="tag admin">Admin</span>' : moderator ? `<span class="tag admin">${modLevel ? 'Mod ' + modLevel : 'Modelador'}</span>` : ''}
                     ${isSelf(username) ? '<span class="tag you">Tú</span>' : ''}
                 </span>
                 <span class="person-sub">${escapeHtml(subtitle)}</span>
@@ -646,7 +674,7 @@
     }
 
     function renderRequests() {
-        const requests = isAdmin() && Array.isArray(state.group.joinRequests)
+        const requests = canModerate('approve') && Array.isArray(state.group.joinRequests)
             ? state.group.joinRequests.filter(request => request && (typeof request === 'string' || request.username))
             : [];
         refs.requestsCard.hidden = !requests.length;
@@ -749,6 +777,7 @@
            demás, el servidor resuelve el alias opaco. */
         const cuenta = contact ? contact.username : username;
         const admin = (state.group.admins || []).includes(username);
+        const moderator = !admin && (state.group.moderators || []).includes(username);
         const presence = contact ? presenceText(contact) : '';
         const profile = profileFor(username);
         /* Descripción del integrante (la privacidad la deja fuera si toca):
@@ -763,6 +792,15 @@
         }
         if (isAdmin() && !isSelf(username)) {
             actions.push(`<button class="mBtn sec" type="button" data-sheet-action="${admin ? 'remove-admin' : 'make-admin'}" data-user="${escapeHtml(username)}">${admin ? 'Quitar administrador' : 'Hacer administrador'}</button>`);
+            if (!admin && moderator) {
+                actions.push(`<button class="mBtn sec" type="button" data-sheet-action="edit-moderator" data-user="${escapeHtml(username)}">Editar permisos de modelador</button>`);
+                actions.push(`<button class="mBtn sec" type="button" data-sheet-action="remove-moderator" data-user="${escapeHtml(username)}">Quitar modelador</button>`);
+            } else if (!admin) {
+                actions.push(`<button class="mBtn sec" type="button" data-sheet-action="make-moderator" data-user="${escapeHtml(username)}">Hacer modelador</button>`);
+            }
+        }
+        if (canModerate('ban') && !isSelf(username) && (isAdmin() || !admin)) {
+            actions.push(`<button class="mBtn peligro" type="button" data-sheet-action="ban-member" data-user="${escapeHtml(username)}">Banear del grupo</button>`);
         }
         if (!isSelf(username)) {
             /* «Agregar» solo cuando no es contacto: al añadirlo, el selector
@@ -772,15 +810,25 @@
 
         const name = displayName(username);
         const avatar = avatarHtml(username, 'profile-avatar', false);
+        const modLevel = moderator ? Number((state.group.modLevels || {})[username]) || 0 : 0;
+        const permisosMod = moderator ? (state.group.modPerms || {})[username] : null;
+        /* El admin ve el detalle de permisos; el resto, solo el nivel. */
+        const permisosTexto = Array.isArray(permisosMod) && isAdmin()
+            ? `<div class="mText">Permisos: ${permisosMod.length
+                ? MOD_PERM_LABELS.filter(([perm]) => permisosMod.includes(perm)).map(([, label]) => escapeHtml(label)).join(' · ')
+                : 'ninguno'}</div>`
+            : '';
         openSheet(`<div class="profile-hero">
             ${avatar}
             <div class="mTitle">${escapeHtml(name)}</div>
             <div class="mText">${usuarioOculto(username) ? '' : '@' + escapeHtml(username)}${presence ? (usuarioOculto(username) ? escapeHtml(presence) : ' · ' + escapeHtml(presence)) : ''}</div>
-            ${admin ? '<span class="tag admin profile-role">Administrador</span>' : ''}
+            ${admin ? '<span class="tag admin profile-role">Administrador</span>'
+                : moderator ? `<span class="tag admin profile-role">${modLevel ? 'Modelador · nivel ' + modLevel : 'Modelador'}</span>` : ''}
         </div>
+        ${permisosTexto}
         ${descCorta ? `<div class="profile-desc sheetMarkdown">${decorateSafe(descCorta)}</div>` : ''}
         ${actions.length ? `<div class="mBtns">${actions.join('')}</div>` : ''}
-        ${isAdmin() && !isSelf(username) ? `<div class="mBtns"><button class="mBtn peligro" type="button" data-sheet-action="remove-member" data-user="${escapeHtml(username)}">Quitar del grupo</button></div>` : ''}
+        ${canModerate('kick') && !isSelf(username) && (isAdmin() || !admin) ? `<div class="mBtns"><button class="mBtn peligro" type="button" data-sheet-action="remove-member" data-user="${escapeHtml(username)}">Quitar del grupo</button></div>` : ''}
         <div class="mBtns">
             <button class="mBtn" type="button" data-sheet-action="close">Cerrar</button>
         </div>`);
@@ -812,6 +860,75 @@
     function removeAdmin(username) {
         closeSheet();
         return groupAction({ removeAdmin: username }, 'Ya no es administrador.');
+    }
+
+    const MOD_PERM_LABELS = [
+        ['approve', 'Aprobar solicitudes de entrada'],
+        ['kick', 'Expulsar integrantes'],
+        ['ban', 'Gestionar la lista negra'],
+        ['delete', 'Borrar mensajes ajenos']
+    ];
+
+    /* El admin elige los permisos al nombrar al modelador (y puede editarlos
+       después sin quitarlo). */
+    function currentModPerms(username) {
+        const mapa = (state.group && state.group.modPerms) || {};
+        return Array.isArray(mapa[username]) ? mapa[username] : [];
+    }
+
+    function openModeratorPerms(username, editing) {
+        const actuales = editing ? currentModPerms(username) : MOD_PERM_LABELS.map(([perm]) => perm);
+        openSheet(`<div class="mTitle">${editing ? 'Editar permisos' : 'Permisos del modelador'}</div>
+            <div class="mText">Elige qué puede hacer ${escapeHtml(displayName(username))} en el grupo.</div>
+            ${MOD_PERM_LABELS.map(([perm, label]) => `<label class="mRow"><input type="checkbox" data-mod-perm="${perm}" ${actuales.includes(perm) ? 'checked' : ''}><span class="mSwitch" aria-hidden="true"></span><div class="meta"><div class="name">${label}</div></div></label>`).join('')}
+            <div class="mBtns">
+                <button class="mBtn" type="button" data-sheet-action="close">Cancelar</button>
+                <button class="mBtn" type="button" id="modPermsOk">${editing ? 'Guardar permisos' : 'Nombrar modelador'}</button>
+            </div>`);
+        const confirmar = refs.sheet.querySelector('#modPermsOk');
+        if (confirmar) confirmar.onclick = () => {
+            const perms = [...refs.sheet.querySelectorAll('input[data-mod-perm]:checked')].map(input => input.dataset.modPerm);
+            closeSheet();
+            groupAction({ approveModerator: username, modPerms: perms }, editing ? 'Permisos actualizados.' : 'Ahora es modelador.');
+        };
+    }
+
+    function makeModerator(username) {
+        openModeratorPerms(username, false);
+    }
+
+    function editModerator(username) {
+        openModeratorPerms(username, true);
+    }
+
+    function removeModerator(username) {
+        closeSheet();
+        return groupAction({ removeModerator: username }, 'Ya no es modelador.');
+    }
+
+    async function banMember(username) {
+        const name = displayName(username);
+        const ok = await confirmAction({
+            title: 'Banear del grupo',
+            text: `¿Quieres banear a ${name}? No podrá volver a unirse hasta que un admin lo levante.`,
+            confirmLabel: 'Banear'
+        });
+        if (!ok) return;
+        await groupAction({ banMember: username }, 'Integrante baneado.');
+    }
+
+    function unbanMember(username) {
+        return groupAction({ unbanMember: username }, 'Cuenta desbaneada.');
+    }
+
+    function openBanList() {
+        const banned = Array.isArray(state.group.banned) ? state.group.banned : [];
+        openSheet(`<div class="mTitle">Lista negra</div>
+            <div class="mText">Estas cuentas no pueden volver a unirse (ni por enlace, ni por solicitud, ni añadidas por otros).</div>
+            ${banned.length
+                ? banned.map(name => `<div class="mRow"><span>${escapeHtml(displayName(name))}</span><button class="mBtn sec" type="button" data-sheet-action="unban-member" data-user="${escapeHtml(name)}">Desbanear</button></div>`).join('')
+                : '<div class="mText">No hay cuentas en la lista.</div>'}
+            <div class="mBtns"><button class="mBtn" type="button" data-sheet-action="close">Cerrar</button></div>`);
     }
 
     async function removeMember(username) {
@@ -1145,6 +1262,27 @@
             removeMember(username);
             return;
         }
+        if (action === 'make-moderator') {
+            makeModerator(username);
+            return;
+        }
+        if (action === 'edit-moderator') {
+            editModerator(username);
+            return;
+        }
+        if (action === 'remove-moderator') {
+            removeModerator(username);
+            return;
+        }
+        if (action === 'ban-member') {
+            closeSheet();
+            banMember(username);
+            return;
+        }
+        if (action === 'unban-member') {
+            unbanMember(username);
+            return;
+        }
     }
 
     /* Añadir a un integrante como contacto desde su ficha: tras el POST,
@@ -1183,6 +1321,7 @@
             if (!row) return;
             updateInfoPolicy(row.dataset.infoKey, button.dataset.value);
         });
+        if (refs.banListBtn) refs.banListBtn.addEventListener('click', openBanList);
 
         refs.addQuick.addEventListener('click', () => openPeoplePicker('add'));
         refs.shareQuick.addEventListener('click', () => openPeoplePicker('share'));
