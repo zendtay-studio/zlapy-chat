@@ -11734,6 +11734,68 @@
             text-align: center
         }
 
+        /* Mensajes consecutivos del mismo emisor: se leen como un bloque
+           continuo, como en la demo. Solo cambia esquinas y separación; los
+           tipos especiales conservan sus márgenes propios. */
+        #msgs>.bubble.them+.bubble.them,
+        #msgs>.bubble.me+.bubble.me {
+            margin-top: -3px
+        }
+
+        #msgs>.bubble.them+.bubble.them {
+            border-top-left-radius: 6px
+        }
+
+        #msgs>.bubble.them:has(+ .bubble.them) {
+            border-bottom-left-radius: 6px
+        }
+
+        #msgs>.bubble.me+.bubble.me {
+            border-top-right-radius: 6px
+        }
+
+        #msgs>.bubble.me:has(+ .bubble.me) {
+            border-bottom-right-radius: 6px
+        }
+
+        /* Bajar al final: solo aparece cuando la conversación está más
+           arriba de lo último leído. */
+        .jumpLatest {
+            position: absolute;
+            right: 18px;
+            bottom: calc(88px + env(safe-area-inset-bottom));
+            z-index: 30;
+            width: 42px;
+            height: 42px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--line);
+            border-radius: 50%;
+            background: var(--surface-raised);
+            color: var(--text);
+            box-shadow: 0 4px 14px #0008;
+            opacity: 0;
+            transform: translateY(6px);
+            pointer-events: none;
+            transition: opacity .16s, transform .16s
+        }
+
+        .jumpLatest.on {
+            opacity: 1;
+            transform: none;
+            pointer-events: auto
+        }
+
+        .jumpLatest svg {
+            width: 19px;
+            height: 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round
+        }
+
         .topbarCopy {
             flex: 1;
             min-width: 0;
@@ -11913,6 +11975,12 @@
         </div>
         <div id="empty"><b> Zlapy</b><span>Chats y llamadas en tu red local.</span><span class="emptyHint">Elige un chat de la lista o busca un contacto para empezar.</span></div>
         <div id="msgs" style="display:none"></div>
+        <button class="jumpLatest" id="jumpLatest" type="button" aria-label="Bajar a los mensajes nuevos"
+            onclick="scrollToBottom(true)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M6 13l6 6 6-6"></path>
+            </svg>
+        </button>
         <div id="floatZone">
             <div id="noteCard" style="display:none"></div>
         </div>
@@ -17088,6 +17156,23 @@
                 box.scrollTop = prevTop;
             }
 
+            /* ¿Está la vista lejos del final? El botón solo tiene sentido en
+               ese caso y solo con el chat abierto. */
+            function updateJumpLatest() {
+                const el = document.getElementById('msgs');
+                const button = document.getElementById('jumpLatest');
+                if (!el || !button) return;
+                const away = el.scrollHeight - el.scrollTop - el.clientHeight > 120;
+                button.classList.toggle('on', away && document.body.classList.contains('chat-open'));
+            }
+            const jumpMsgsEl = document.getElementById('msgs');
+            if (jumpMsgsEl) {
+                jumpMsgsEl.addEventListener('scroll', updateJumpLatest, { passive: true });
+                /* Los mensajes llegan por renderAll sin cambiar el scroll:
+                   se revisa tras cada inserción, una vez por frame. */
+                new MutationObserver(() => requestAnimationFrame(updateJumpLatest))
+                    .observe(jumpMsgsEl, { childList: true, subtree: true });
+            }
             function scrollToBottom(force) {
                 const el = document.getElementById('msgs');
                 if (!el) return;
@@ -17100,6 +17185,7 @@
                         /* Se marca la posición de referencia: desde aquí la
                            fecha flotante solo saldrá si se sigue BAJANDO. */
                         fechaFlotTop = el.scrollTop;
+                        updateJumpLatest();
                     }
                 });
             }
