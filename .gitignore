@@ -57,3 +57,7 @@ desktop.ini
 
 # ── Stickers locales de BBOT ──────────────────────────────────
 /src/bbot-stickers/
+
+# ── Demos de diseño ─────────────────────────────────────────
+# Son referencias locales: viven en el disco, no en el repositorio.
+public/demo-*.html
