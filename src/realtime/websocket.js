@@ -413,8 +413,14 @@ const wsUpgradeInner = (req, socket) => {
                 if (!ownState || !peerState) return;
                 /* Los datos de señalización se reenvían al par: se validan
                    tipo y tamaño para que este relay no sirva de amplificador
-                   ni meta objetos arbitrarios en el cliente ajeno. */
-                if (m.type === 'call-sdp' && (typeof m.sdp !== 'string' || m.sdp.length > 64 * 1024)) return;
+                   ni meta objetos arbitrarios en el cliente ajeno. El cliente
+                   manda RTCSessionDescriptionInit ({ type, sdp }); se acepta
+                   también la cadena SDP suelta por compatibilidad. */
+                if (m.type === 'call-sdp') {
+                    const sdpText = typeof m.sdp === 'string' ? m.sdp
+                        : (m.sdp && typeof m.sdp === 'object' && !Array.isArray(m.sdp) && typeof m.sdp.sdp === 'string') ? m.sdp.sdp : null;
+                    if (!sdpText || sdpText.length > 64 * 1024) return;
+                }
                 if (m.type === 'call-ice') {
                     if (!m.candidate || typeof m.candidate !== 'object' || Array.isArray(m.candidate)) return;
                     let candidateBytes = 0;

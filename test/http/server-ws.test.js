@@ -144,6 +144,38 @@ test('la contraparte recibe los cambios de estado de cámara de la llamada', asy
     } finally { await stop(srv); }
 });
 
+test('la señalización SDP del cliente ({ type, sdp }) llega al par tras aceptar', async () => {
+    const srv = await startServer();
+    try {
+        const { ana, beto } = await prepareContacts(srv.base);
+        const aws = new WsClient(srv.port, ana.cookie);
+        const bws = new WsClient(srv.port, beto.cookie);
+        await aws.connect();
+        await bws.connect();
+
+        bws.send({ type: 'call-offer', to: 'ana', callId: 'call-sdp-1', video: false });
+        await aws.waitFor('call-incoming');
+        aws.send({ type: 'call-accept', to: 'beto', callId: 'call-sdp-1' });
+        await bws.waitFor('call-accepted');
+
+        // El cliente web manda un RTCSessionDescriptionInit, no una cadena.
+        const sdp = 'v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
+        bws.send({ type: 'call-sdp', to: 'ana', callId: 'call-sdp-1', sdp: { type: 'offer', sdp } });
+        const relayed = await aws.waitFor('call-sdp');
+        assert.equal(relayed.callId, 'call-sdp-1');
+        assert.deepEqual(relayed.sdp, { type: 'offer', sdp });
+        aws.frames.splice(aws.frames.indexOf(relayed), 1);
+
+        // La forma antigua (cadena suelta) se sigue reenviando.
+        bws.send({ type: 'call-sdp', to: 'ana', callId: 'call-sdp-1', sdp });
+        const relayedString = await aws.waitFor('call-sdp');
+        assert.equal(relayedString.sdp, sdp);
+
+        aws.destroy();
+        bws.destroy();
+    } finally { await stop(srv); }
+});
+
 test('una llamada aceptada sobrevive a una desconexión temporal del WebSocket', async () => {
     const srv = await startServer();
     try {
