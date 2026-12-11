@@ -12,5 +12,5 @@
  * `self` es la ventana en la página y el ámbito global en el worker, así que
  * el mismo archivo sirve en los dos sin envoltorios ni módulos.
  */
-self.ZLAPY_BUILD = '247';
+self.ZLAPY_BUILD = '248';
 self.ZLAPY_BUILD_DATE = '10 dic 2026';
