@@ -39,7 +39,7 @@
        antes que mezclarse con otra categoría). */
     const GROUPS = [
         { id: 'apariencia', label: 'Fondos y colores', hint: 'Fondo del chat, colores de burbuja y acento' },
-        { id: 'interfaz', label: 'Tamaños de paneles', hint: 'Ancho de la barra lateral y de los paneles' },
+        { id: 'interfaz', label: 'Tema y paneles', hint: 'Tema de la app y ancho de la barra lateral y los paneles' },
         { id: 'cuentas', label: 'Cuentas enlazadas', hint: 'El cambio rápido de cuentas pedirá la contraseña otra vez' },
         { id: 'avisos', label: 'Sonidos y avisos', hint: 'Sonidos de la app y avisos de inicio de sesión' },
         { id: 'stickers', label: 'Strickers favoritos', hint: 'Caras guardadas como favoritas' },
@@ -84,6 +84,7 @@
         if (/^zlapy_accent_migrated/.test(k)) return 'apariencia';
         if (k === 'zlapy_wall') return 'apariencia';
         if (/^zlapy_(sidebar|info|settings_hub)_width$/.test(k)) return 'interfaz';
+        if (k === 'zlapy_theme') return 'interfaz';
         if (k === 'zlapy_linked_accounts') return 'cuentas';
         if (/^zlapy_account_/.test(k)) {
             if (k.endsWith('_sticker_favorites')) return 'stickers';

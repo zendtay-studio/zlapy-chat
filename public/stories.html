@@ -14,6 +14,8 @@
   <script src="/js/transport-crypto.js"></script>
   <script src="/js/transport.js"></script>
   <script src="/js/appearance.js"></script>
+    <script src="/js/theme.js"></script>
+
     <script src="/js/button-theme.js"></script>
 
   <style>
@@ -42,7 +44,7 @@
     body {
       margin: 0;
       background-color: var(--page);
-      background-image: radial-gradient(circle at 1px 1px, #ffffff08 1px, transparent 1px);
+      background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px);
       background-size: 26px 26px;
       color: var(--text);
       font-family: 'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif;
@@ -85,7 +87,7 @@
       padding: 0;
       border: 0;
       border-radius: 50%;
-      background: #171b21;
+      background: var(--surface-raised);
       color: inherit;
       display: grid;
       place-items: center
@@ -121,8 +123,8 @@
       border: 0;
       border-radius: 12px;
       padding: 12px;
-      background: #2a3942;
-      color: #e9edef
+      background: var(--surface-hover);
+      color: var(--text)
     }
 
     .primary {
@@ -153,7 +155,7 @@
     .muted,
     .managerHead p {
       font-size: 12px;
-      color: #8696a0;
+      color: var(--muted-dim);
       margin: 0
     }
 
@@ -170,15 +172,15 @@
       gap: 12px;
       padding: 10px;
       border-radius: 12px;
-      background: #172127;
+      background: var(--surface);
       min-width: 0;
-      border: 1px solid #ffffff0a;
+      border: 1px solid color-mix(in srgb, var(--text) 4%, transparent);
       transition: background .18s ease, border-color .18s ease
     }
 
     .card:hover {
-      background: #1b292f;
-      border-color: #ffffff20
+      background: var(--surface-raised);
+      border-color: color-mix(in srgb, var(--text) 12%, transparent)
     }
 
     .card.menuOpen {
@@ -290,7 +292,7 @@
       border: 0;
       border-radius: 50%;
       background: transparent;
-      color: #b9c7ce;
+      color: var(--muted);
       transition: color .18s ease
     }
 
@@ -323,9 +325,9 @@
       width: min(460px, calc(100% - 32px));
       padding: 12px 16px;
       transform: translateX(-50%);
-      border: 1px solid #ffffff18;
+      border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
       border-radius: 14px;
-      background: #202c33f2;
+      background: var(--surface-raised);
       color: #e9edef;
       font-size: 13px;
       box-shadow: 0 8px 28px #0008;
@@ -347,7 +349,7 @@
     .empty {
       padding: 24px 10px;
       text-align: center;
-      color: #aebac1;
+      color: var(--muted);
       font-size: 13px
     }
 
@@ -665,7 +667,7 @@
       width: 56px;
       height: 56px;
       margin: 0 auto 14px;
-      border: 1px solid #ffffff18;
+      border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
       border-radius: 50%;
       background: #d3dbe11a;
       color: #d3dbe1
@@ -686,7 +688,7 @@
     .audioPanel p {
       min-height: 24px;
       margin: 8px 0 12px;
-      color: #aebac1;
+      color: var(--muted);
       font-size: 13px;
       line-height: 1.5
     }
@@ -757,7 +759,7 @@
     }
 
     .recordHold:hover {
-      color: #fff;
+      color: var(--text);
     }
 
     .recordHold:hover svg {
@@ -778,7 +780,7 @@
 
     .recordHint {
       display: block;
-      color: #8696a0;
+      color: var(--muted-dim);
       font-size: 12px
     }
 

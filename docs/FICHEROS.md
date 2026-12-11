@@ -122,6 +122,7 @@ La guía de formatos y límites de confianza está en [CRIPTOGRAFIA.md](CRIPTOGR
 | `privacy.html` | Política de privacidad. |
 | `css/` | Tema, fuentes y estilos por página/componente. |
 | `js/transport-crypto.js`, `js/transport.js` | Canal cifrado HTTP/WebSocket en navegador. |
+| `js/theme.js` | Tema de la app (Sistema/Claro/Oscuro) en todas las páginas: `data-theme` en `<html>` y `theme-color`. |
 | `js/presence.js`, `system-messages.js`, `fecha-flotante.js` | Presencia y etiquetas temporales del chat. |
 | `js/group-*.js`, `avatar-editor.js`, `autogrow.js` | Formularios y edición de grupos/perfiles. |
 | `js/sticker-editor.js`, `animated-webp.js` | Edición y reproducción de stickers. |

@@ -10,6 +10,13 @@
   --line: #222d34;
   --text: #e9edef;
   --muted: #97a5ae;
+  /* Matices que ya usaba la hoja principal de la app y que ahora también
+     necesitan su versión clara: un gris secundario más apagado, una línea
+     más marcada, una tinta suave y un panel hundido. */
+  --muted-dim: #8696a0;
+  --surface-contrast: #374045;
+  --ink-soft: #d1d7db;
+  --surface-sunken: #171b21;
   --accent: #25483c;
   --accent-ink: #e2f0e9;
   --accent-readable: color-mix(in srgb, var(--accent) 30%, #e2f0e9);
@@ -50,6 +57,39 @@
   --focus: #8fd6bb;
 }
 
+/* ===== Tema claro =====
+   Mismos nombres de token, valores para fondo claro. Se activa con
+   data-theme="light" en <html>, que pone public/js/theme.js según la
+   preferencia (Sistema, Claro u Oscuro). El tema oscuro sigue siendo el
+   :root por defecto: aquí solo se reescriben los tokens, así que cualquier
+   componente que use var(--…) se adapta solo.
+
+   Contraste medido sobre --surface (#ffffff) / --page (#f0f4f2):
+     texto 16.2:1 · secundario 5.6:1 · línea 1.3:1 (decorativa)
+     acento legible ≥ 7:1 con el acento bosque por defecto. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f0f4f2;
+  --surface: #ffffff;
+  --surface-raised: #e9efec;
+  --surface-hover: #dee6e2;
+  --surface-active: #d1dcd7;
+  --line: #d9e2de;
+  --text: #16211d;
+  --muted: #58675f;
+  /* La tinta del acento se aclara hacia blanco en oscuro; en claro tiene que
+     oscurecerse para leerse sobre blanco (el acento bosque se perdía). */
+  --accent-readable: color-mix(in srgb, var(--accent) 72%, #0c1512);
+  --danger: #b3261e;
+  --danger-strong: #c62828;
+  --danger-fill: color-mix(in srgb, #c62828 10%, var(--surface));
+  --focus: #1f7a5c;
+  --muted-dim: #52615b;
+  --surface-contrast: #c9d3cf;
+  --ink-soft: #36443f;
+  --surface-sunken: #eef2f0;
+}
+
 body,
 body * {
   user-select: none;
@@ -79,7 +119,7 @@ body.page-group-details,
 body.page-stories,
 body.page-view {
   background-color: var(--page);
-  background-image: radial-gradient(circle at 1px 1px, #ffffff0a 1px, transparent 1px), radial-gradient(circle at 85% 18%, #ffffff08, transparent 34%);
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 4%, transparent) 1px, transparent 1px), radial-gradient(circle at 85% 18%, color-mix(in srgb, var(--text) 3%, transparent), transparent 34%);
   background-size: 26px 26px, auto;
   color: var(--text)
 }
@@ -394,7 +434,7 @@ body.page-stories a {
 }
 
 .page-stories .aviso {
-  border-left: 3px solid #9ba5b0
+  border-left: 3px solid var(--muted)
 }
 
 /* Categoría por defecto en las páginas públicas: «cancelar» (borde fino,
@@ -479,8 +519,8 @@ body.page-stories a {
   max-height: 86vh;
   padding: 20px;
   border-radius: 14px;
-  background: #202c33;
-  color: #e9edef;
+  background: var(--surface-raised);
+  color: var(--text);
   box-shadow: 0 10px 40px #000a
 }
 
@@ -490,7 +530,7 @@ body.page-stories a {
 }
 
 .pickerHint {
-  color: #d1d7db;
+  color: var(--ink-soft);
   font-size: 14px;
   line-height: 1.45
 }
@@ -560,7 +600,7 @@ body.page-stories a {
 .pickerPerson .meta b {
   display: block;
   overflow: hidden;
-  color: #e9edef;
+  color: var(--text);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap
@@ -576,8 +616,8 @@ body.page-stories a {
   padding: 12px 14px;
   border: 0;
   border-radius: 10px;
-  background: #2a3942;
-  color: #e9edef;
+  background: var(--surface-hover);
+  color: var(--text);
   font-size: 14.5px;
   cursor: pointer
 }

@@ -17,11 +17,11 @@ body .zlapyMenu {
   max-height: min(75dvh, 520px);
   overflow: auto;
   padding: 6px;
-  border: 1px solid #ffffff12;
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
   border-radius: 15px;
-  background: #233138;
+  background: var(--surface-raised);
   box-shadow: 0 8px 26px #0008;
-  color: var(--text, #d5dce2);
+  color: var(--text);
   font-family: inherit;
   font-size: 14px;
   font-weight: 400;
@@ -65,14 +65,14 @@ body .zlapyReactionBar {
   width: max-content;
   max-width: calc(100vw - 16px);
   padding: 4px;
-  border: 1px solid #ffffff12;
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
   /* Mismo color y material EXACTOS que el pop-menu (regla de arriba) y,
      como pidió, bordes deliberadamente NO tan circulares: más uniforme,
      en la misma línea que el menú. */
-  background: #233138;
+  background: var(--surface-raised);
   border-radius: 15px;
   box-shadow: 0 8px 26px #0008;
-  color: var(--text, #d5dce2);
+  color: var(--text);
   font-family: inherit
 }
 
@@ -95,15 +95,15 @@ body .zlapyReactionBar .zlapyMenuReaction {
 
 body .zlapyReactionBar .zlapyMenuReaction:hover,
 body .zlapyReactionBar .zlapyMenuReaction:focus-visible {
-  background: #ffffff20;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
   outline: none
 }
 
 body .zlapyReactionBar .zlapyMenuReactionMore {
   flex-basis: 34px;
   border-radius: 10px;
-  background: #46545d;
-  color: #b7c4cc;
+  background: var(--surface-active);
+  color: var(--muted);
 }
 
 body .zlapyReactionBar .zlapyMenuReactionMore svg {
@@ -126,7 +126,7 @@ body .zlapyMenu .zlapyMenuItem {
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: var(--text, #d5dce2);
+  color: var(--text);
   font-family: inherit;
   font-size: 14px;
   font-weight: 400;
@@ -137,28 +137,28 @@ body .zlapyMenu .zlapyMenuItem {
 
 body .zlapyMenu .zlapyMenuItem:hover,
 body .zlapyMenu .zlapyMenuItem:focus-visible {
-  background: #ffffff12;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
   outline: none
 }
 
 body .zlapyMenu .zlapyMenuItem.selected {
-  background: #ffffff12;
-  color: var(--accent-readable, #9bd5c5)
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--accent-readable)
 }
 
 body .zlapyMenu .zlapyMenuItem.danger {
-  color: #ff8a80
+  color: var(--danger)
 }
 
 body .zlapyMenu .zlapyMenuItem.danger:hover {
-  background: #ff8a801a
+  background: color-mix(in srgb, var(--danger) 10%, transparent)
 }
 
 body .zlapyMenu .zlapyMenuIcon {
   width: 18px;
   height: 18px;
   flex: none;
-  color: #9aa7b0;
+  color: var(--muted);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -167,7 +167,7 @@ body .zlapyMenu .zlapyMenuIcon {
 }
 
 body .zlapyMenu .zlapyMenuItem.danger .zlapyMenuIcon {
-  color: #ff8a80
+  color: var(--danger)
 }
 
 body .zlapyMenu .zlapyMenuLabel {

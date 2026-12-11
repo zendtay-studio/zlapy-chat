@@ -17,7 +17,7 @@
 
     body {
       background-color: var(--page);
-      background-image: radial-gradient(circle at 1px 1px, #ffffff08 1px, transparent 1px);
+      background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px);
       background-size: 26px 26px;
       color: var(--text);
       min-height: 100vh;
@@ -86,9 +86,9 @@
       top: -22px;
       left: 50%;
       transform: translateX(-50%);
-      background: #2a3942;
-      border: 1px solid #374045;
-      color: #d1d7db;
+      background: var(--surface-hover);
+      border: 1px solid var(--surface-contrast);
+      color: var(--ink-soft);
       font-size: 13px;
       font-style: italic;
       padding: 7px 14px;
@@ -119,14 +119,14 @@
       border: none;
       border-radius: 8px;
       padding: 12px;
-      color: #e9edef;
+      color: var(--text);
       outline: none;
       font-size: 15px;
       width: 100%
     }
 
     label {
-      color: #8696a0;
+      color: var(--muted-dim);
       font-size: 13px
     }
 
@@ -141,26 +141,26 @@
     }
 
     .danger {
-      background: #374045;
-      color: #ef5350
+      background: var(--surface-contrast);
+      color: var(--danger)
     }
 
     .ghost {
-      background: #2a3942;
-      color: #e9edef
+      background: var(--surface-hover);
+      color: var(--text)
     }
 
     .avatarHint {
-      color: #8696a0;
+      color: var(--muted-dim);
       font-size: 12.5px;
       text-align: center
     }
 
     #profileError {
       display: none;
-      color: #f09b9b;
-      background: #2b1d20;
-      border: 1px solid #493035;
+      color: var(--danger);
+      background: var(--danger-fill);
+      border: 1px solid color-mix(in srgb, var(--danger-strong) 30%, var(--line));
       border-radius: 12px;
       padding: 12px;
       font-size: 14px
@@ -175,6 +175,264 @@
         padding-bottom: calc(24px + env(safe-area-inset-bottom))
       }
     }
+
+    /* ===== Misma ficha visual que «Información del contacto» ===== */
+    main {
+      width: min(100%, 560px)
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding-top: 6px;
+      text-align: center
+    }
+
+    .hero .avWrap {
+      margin-top: 22px
+    }
+
+    .heroIdentity {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      margin-top: 8px;
+      max-width: 100%
+    }
+
+    .heroName {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: -.3px;
+      overflow-wrap: anywhere
+    }
+
+    .heroUsername {
+      color: var(--muted);
+      font-size: 13.5px;
+      overflow-wrap: anywhere
+    }
+
+    .heroPresence {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4
+    }
+
+    .profileActions {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      justify-items: center;
+      gap: 8px;
+      width: 100%;
+      margin: 8px 0 2px
+    }
+
+    .cpAction {
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.15;
+      cursor: pointer
+    }
+
+    .cpActionIcon {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface-hover);
+      color: var(--text);
+      transition: border-color .16s ease, background-color .16s ease, transform .16s ease
+    }
+
+    .cpActionIcon svg {
+      width: 21px;
+      height: 21px;
+      fill: currentColor
+    }
+
+    .cpAction:hover .cpActionIcon {
+      border-color: var(--accent);
+      transform: translateY(-1px)
+    }
+
+    .cpAction:active .cpActionIcon {
+      transform: scale(.95)
+    }
+
+    .cpCard {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+      text-align: left
+    }
+
+    .cpCardTitle {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 1.1px;
+      text-transform: uppercase
+    }
+
+    .fieldRow {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 11px 0;
+      border-top: 1px solid var(--line);
+      color: var(--text)
+    }
+
+    .fieldRow:first-of-type {
+      border-top: 0
+    }
+
+    .fieldLabel {
+      font-size: 13.5px;
+      font-weight: 600
+    }
+
+    .fieldHint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35
+    }
+
+    .fieldRow input,
+    .fieldRow textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: var(--surface-raised);
+      color: var(--text);
+      font-size: 15px;
+      outline: none
+    }
+
+    .fieldRow input:focus,
+    .fieldRow textarea:focus {
+      border-color: var(--accent)
+    }
+
+    .fieldRow textarea {
+      min-height: 78px;
+      resize: vertical
+    }
+
+    #profDescCount {
+      align-self: flex-end;
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .infoRow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 12px;
+      padding: 11px 0;
+      border-top: 1px solid var(--line)
+    }
+
+    .infoRow:first-of-type {
+      border-top: 0
+    }
+
+    .infoLabel {
+      min-width: 0
+    }
+
+    .infoLabel b {
+      display: block;
+      font-size: 14px;
+      font-weight: 600
+    }
+
+    .infoLabel span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .seg {
+      display: inline-flex;
+      flex: none;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: var(--surface-hover)
+    }
+
+    .seg button {
+      padding: 7px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer
+    }
+
+    .seg button.on {
+      background: var(--accent);
+      color: var(--accent-ink)
+    }
+
+    .seg button:focus-visible {
+      outline: 2px solid var(--accent-readable);
+      outline-offset: 2px
+    }
+
+    .saveBar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 2px
+    }
+
+    .saveBtn {
+      width: 100%;
+      min-height: 48px;
+      font-size: 15px
+    }
+
+    @media(max-width:480px) {
+      .profileActions {
+        gap: 6px
+      }
+
+      .cpActionIcon {
+        width: 46px;
+        height: 46px
+      }
+
+      .infoRow {
+        align-items: flex-start
+      }
+    }
   </style>
   <link rel="stylesheet" href="/css/theme.css">
   <script src="/js/interaction-guard.js" defer></script>
@@ -182,6 +440,8 @@
   <script src="/js/transport-crypto.js"></script>
   <script src="/js/transport.js"></script>
   <script src="/js/appearance.js"></script>
+    <script src="/js/theme.js"></script>
+
     <script src="/js/button-theme.js"></script>
 
 </head>
@@ -189,42 +449,115 @@
 <body class="page-profile">
   <header><a href="/" onclick="return goBack()">←</a> Mi perfil</header>
   <main>
-    <div class="avWrap">
-      <div class="bigAv" id="profAvatar" role="button" tabindex="0" aria-label="Cambiar foto de perfil"
-        onclick="document.getElementById('avatarInput').click()"></div>
-      <button type="button" class="avatarRemoveBadge" id="avatarRemoveBtn" hidden onclick="removeAvatar()"
-        title="Quitar foto" aria-label="Quitar foto de perfil">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 7h16M9.5 7V4h5v3M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5" />
-        </svg>
+    <section class="hero" aria-label="Tu identidad">
+      <div class="avWrap">
+        <div class="bigAv" id="profAvatar" role="button" tabindex="0" aria-label="Cambiar foto de perfil"
+          onclick="document.getElementById('avatarInput').click()"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"></div>
+        <button type="button" class="avatarRemoveBadge" id="avatarRemoveBtn" hidden onclick="removeAvatar()"
+          title="Quitar foto" aria-label="Quitar foto de perfil">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M9.5 7V4h5v3M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5" />
+          </svg>
+        </button>
+        <div class="noteFloat" id="profNoteFloat" contenteditable="true" placeholder="Escribe tu nota…"
+          spellcheck="false"></div>
+      </div>
+      <div class="heroIdentity">
+        <b class="heroName" id="profNameView">Tu nombre</b>
+        <div class="heroUsername" id="profUsernameView">@usuario</div>
+        <div class="heroPresence">Este eres tú · Toca la foto o la nota para cambiarlas</div>
+      </div>
+    </section>
+
+    <div class="profileActions" aria-label="Acciones del perfil">
+      <button class="cpAction" type="button" onclick="document.getElementById('avatarInput').click()">
+        <span class="cpActionIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9Zm3 4.5A5.5 5.5 0 1 1 6.5 14 5.5 5.5 0 0 1 12 8.5Zm0 9a3.5 3.5 0 1 0-3.5-3.5A3.5 3.5 0 0 0 12 17.5Z" />
+          </svg>
+        </span>
+        <span>Foto</span>
       </button>
-      <div class="noteFloat" id="profNoteFloat" contenteditable="true" placeholder="Escribe tu nota…"
-        spellcheck="false"></div>
+      <button class="cpAction" type="button" onclick="focusProfileNote()">
+        <span class="cpActionIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm1 3v8h14V7H5Z" />
+          </svg>
+        </span>
+        <span>Nota</span>
+      </button>
+      <button class="cpAction" type="button" onclick="focusProfileField('profDesc')">
+        <span class="cpActionIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 15h-2v-6h2Zm0-8h-2V7h2Z" />
+          </svg>
+        </span>
+        <span>Info</span>
+      </button>
+      <button class="cpAction" type="button" onclick="focusProfileField('privacyCard')">
+        <span class="cpActionIcon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2 4 5.5V11c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5.5L12 2Zm0 5a2.5 2.5 0 0 1 2.5 2.5V11H15v5H9v-5h.5V9.5A2.5 2.5 0 0 1 12 7Zm0 1.5a1 1 0 0 0-1 1V11h2V9.5a1 1 0 0 0-1-1Z" />
+          </svg>
+        </span>
+        <span>Privacidad</span>
+      </button>
     </div>
-    <div class="avatarHint">Toca la foto para elegir una imagen y recortarla.</div>
-    <div class="sub" style="color:#8696a0;font-size:12.5px;text-align:center">Toca la burbuja para editar tu nota (dura
-      24 h). Así la verán los demás.</div>
-    <label>Nombre de usuario (minúsculas):
-      <input id="profUsername" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"
-        placeholder="usuario">
-    </label>
-    <input id="profName" placeholder="Nombre">
-    <textarea id="profDesc" rows="3" placeholder="Descripción / Información"></textarea>
-    <div id="profDescCount" style="color:#8696a0;font-size:12px;text-align:right">0 / 140</div>
-    <label>Foto de perfil:
-      <select id="privPhoto">
-        <option value="public">Pública</option>
-        <option value="private">Privada</option>
-      </select>
-    </label>
-    <label>Descripción:
-      <select id="privDesc">
-        <option value="public">Pública</option>
-        <option value="private">Privada</option>
-      </select>
-    </label>
-    <button id="saveProfileBtn" onclick="saveProfile()">Guardar cambios</button>
-    <div id="profileError" role="alert" aria-live="polite"></div>
+
+    <section class="cpCard" aria-labelledby="accountCardTitle">
+      <h2 class="cpCardTitle" id="accountCardTitle">Cuenta</h2>
+      <label class="fieldRow" for="profUsername">
+        <span class="fieldLabel">Nombre de usuario</span>
+        <input id="profUsername" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"
+          placeholder="usuario">
+        <span class="fieldHint">En minúsculas, de 3 a 24 caracteres.</span>
+      </label>
+      <label class="fieldRow" for="profName">
+        <span class="fieldLabel">Nombre</span>
+        <input id="profName" maxlength="32" placeholder="Tu nombre">
+      </label>
+    </section>
+
+    <section class="cpCard" id="infoCard" aria-labelledby="infoCardTitle">
+      <h2 class="cpCardTitle" id="infoCardTitle">Información</h2>
+      <label class="fieldRow" for="profDesc">
+        <span class="fieldLabel">Descripción</span>
+        <textarea id="profDesc" rows="3" placeholder="Descripción / Información"></textarea>
+        <span class="fieldHint" id="profDescCount">0 / 140</span>
+      </label>
+    </section>
+
+    <section class="cpCard" id="privacyCard" aria-labelledby="privacyCardTitle">
+      <h2 class="cpCardTitle" id="privacyCardTitle">Privacidad</h2>
+      <div class="infoRow">
+        <div class="infoLabel"><b>Foto de perfil</b><span>Quién puede verla</span></div>
+        <div class="seg" data-select="privPhoto" role="group" aria-label="Privacidad de la foto de perfil">
+          <button type="button" data-value="public">Pública</button>
+          <button type="button" data-value="private">Privada</button>
+        </div>
+        <select id="privPhoto" hidden>
+          <option value="public">Pública</option>
+          <option value="private">Privada</option>
+        </select>
+      </div>
+      <div class="infoRow">
+        <div class="infoLabel"><b>Descripción</b><span>Quién puede leerla</span></div>
+        <div class="seg" data-select="privDesc" role="group" aria-label="Privacidad de la descripción">
+          <button type="button" data-value="public">Pública</button>
+          <button type="button" data-value="private">Privada</button>
+        </div>
+        <select id="privDesc" hidden>
+          <option value="public">Pública</option>
+          <option value="private">Privada</option>
+        </select>
+      </div>
+    </section>
+
+    <div class="saveBar">
+      <button id="saveProfileBtn" class="mBtn ok saveBtn" onclick="saveProfile()">Guardar cambios</button>
+      <div id="profileError" role="alert" aria-live="polite"></div>
+    </div>
   </main>
   <input type="file" id="avatarInput" style="display:none" accept="image/*"
     onchange="loadAvatar(this.files[0]); this.value=''">
@@ -281,7 +614,49 @@
       av.innerHTML = `<img src="${avSrc}" alt="">`;
       myId = p.id || me.id || me.username;
       document.getElementById('avatarRemoveBtn').hidden = !p.avatar || String(p.avatar).startsWith('/avatar/');
+      syncHeroIdentity();
+      syncPrivacySegs();
     }
+    function syncHeroIdentity() {
+      const name = (document.getElementById('profName').value || '').trim();
+      const username = (document.getElementById('profUsername').value || '').trim();
+      document.getElementById('profNameView').textContent = name || 'Tu nombre';
+      document.getElementById('profUsernameView').textContent = '@' + (username || 'usuario');
+    }
+    function syncPrivacySegs() {
+      document.querySelectorAll('.seg[data-select]').forEach(seg => {
+        const select = document.getElementById(seg.dataset.select);
+        if (!select) return;
+        seg.querySelectorAll('button[data-value]').forEach(button => {
+          const on = button.dataset.value === select.value;
+          button.classList.toggle('on', on);
+          button.setAttribute('aria-pressed', String(on));
+        });
+      });
+    }
+    function focusProfileNote() {
+      const note = document.getElementById('profNoteFloat');
+      if (note) note.focus();
+    }
+    function focusProfileField(id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const field = target.matches('input, textarea, button') ? target : target.querySelector('input, textarea, button');
+      if (field) setTimeout(() => { try { field.focus({ preventScroll: true }); } catch { field.focus(); } }, 250);
+    }
+    document.querySelectorAll('.seg[data-select]').forEach(seg => {
+      seg.addEventListener('click', event => {
+        const button = event.target.closest('button[data-value]');
+        if (!button) return;
+        const select = document.getElementById(seg.dataset.select);
+        if (!select) return;
+        select.value = button.dataset.value;
+        syncPrivacySegs();
+      });
+    });
+    document.getElementById('profName').addEventListener('input', syncHeroIdentity);
+    document.getElementById('profUsername').addEventListener('input', syncHeroIdentity);
     function defaultAvatarSrc() {
       return '/avatar/' + encodeURIComponent(myId || (me && me.username) || '') + '.svg';
     }

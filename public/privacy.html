@@ -17,7 +17,7 @@
 
     body {
       background-color: var(--page);
-      background-image: radial-gradient(circle at 1px 1px, #ffffff08 1px, transparent 1px);
+      background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px);
       background-size: 26px 26px;
       color: var(--text);
       min-height: 100vh;
@@ -42,7 +42,7 @@
     }
 
     header a {
-      color: #e9edef;
+      color: var(--text);
       text-decoration: none;
       font-size: 22px
     }
@@ -69,7 +69,7 @@
 
     h2 {
       font-size: 14px;
-      color: #8696a0;
+      color: var(--muted-dim);
       font-weight: 400;
       padding: 8px 4px 4px
     }
@@ -79,7 +79,7 @@
       align-items: center;
       gap: 12px;
       padding: 13px 10px;
-      border-bottom: 1px solid #222d34;
+      border-bottom: 1px solid var(--line);
       cursor: pointer;
       border-radius: 8px
     }
@@ -89,8 +89,8 @@
     }
 
     .row [data-unblock] {
-      background: #2a3942;
-      color: #e9edef;
+      background: var(--surface-hover);
+      color: var(--text);
       border: 0;
       border-radius: 8px;
       padding: 8px 12px;
@@ -101,12 +101,12 @@
       width: 42px;
       height: 42px;
       border-radius: 12px;
-      background: #2a3942;
+      background: var(--surface-hover);
       display: flex;
       align-items: center;
       justify-content: center;
       flex: none;
-      color: #8696a0
+      color: var(--muted-dim)
     }
 
     .pic svg {
@@ -126,11 +126,11 @@
 
     .meta span {
       font-size: 12.5px;
-      color: #8696a0
+      color: var(--muted-dim)
     }
 
     .chev {
-      color: #8696a0;
+      color: var(--muted-dim);
       font-size: 18px
     }
 
@@ -147,7 +147,7 @@
       flex: 1;
       background: none;
       border: none;
-      color: #8696a0;
+      color: var(--muted-dim);
       padding: 10px 6px;
       border-radius: 8px;
       cursor: pointer;
@@ -161,7 +161,7 @@
 
     .help {
       font-size: 13px;
-      color: #8696a0;
+      color: var(--muted-dim);
       padding: 4px
     }
 
@@ -222,7 +222,7 @@
     }
 
     .person:hover {
-      background: #31424c
+      background: var(--surface-active)
     }
 
     .person:has(input:checked) {
@@ -269,7 +269,7 @@
     .person .meta b {
       display: block;
       font-size: 15px;
-      color: #e9edef
+      color: var(--text)
     }
 
     .person .meta {
@@ -321,7 +321,7 @@
       flex: 1;
       background: none;
       border: none;
-      color: #8696a0;
+      color: var(--muted-dim);
       padding: 10px 4px;
       border-radius: 8px;
       cursor: pointer;
@@ -329,8 +329,8 @@
     }
 
     .quickBar button:hover {
-      background: #2a3942;
-      color: #e9edef
+      background: var(--surface-hover);
+      color: var(--text)
     }
 
     .quickBar button.on {
@@ -340,7 +340,7 @@
 
     .quickHint {
       font-size: 12px;
-      color: #8696a0;
+      color: var(--muted-dim);
       padding: 2px 4px 6px
     }
 
@@ -349,8 +349,8 @@
       bottom: 24px;
       left: 50%;
       transform: translateX(-50%);
-      background: #233138;
-      color: #e9edef;
+      background: var(--surface-raised);
+      color: var(--text);
       padding: 12px 18px;
       border-radius: 10px;
       font-size: 14px;
@@ -367,12 +367,14 @@
   <script src="/js/transport-crypto.js"></script>
   <script src="/js/transport.js"></script>
   <script src="/js/appearance.js"></script>
+    <script src="/js/theme.js"></script>
+
     <script src="/js/button-theme.js"></script>
 </head>
 
 <body class="page-privacy">
   <header><a href="/" onclick="return goBack()">←</a><span id="headTitle">Privacidad</span><span id="saveState"
-      style="margin-left:auto;font-size:12.5px;color:#8696a0"></span></header>
+      style="margin-left:auto;font-size:12.5px;color:var(--muted-dim)"></span></header>
   <main id="main"></main>
   <div id="toast"></div>
   <script>

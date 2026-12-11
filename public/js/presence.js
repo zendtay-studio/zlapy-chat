@@ -9,13 +9,15 @@
  * Escalera:
  *   · hoy        → «Ult. vez hoy a las 10:42»   (la hora exacta es útil)
  *   · ayer       → «Ult. vez ayer a las 10:42»
- *   · 2–6 días   → «Ult. vez recientemente»
- *   · 7–34 días  → «Ult. vez hace unas semanas»
- *   · 35+ días   → «Ult. vez hace mucho tiempo»
+ *   · antier     → «Ult. vez antier a las 10:42»
+ *   · 3–6 días   → «Ult. vez el jueves a las 10:42»
+ *   · 7+ días    → «Ult. vez el 12/11 a las 10:42» (con año si es otro)
  *
  * Sin marca (oculta por privacidad o nunca conectado) no hay nada que
  * calcular: cada pantalla decide su respaldo, que en el chat es
- * «Ult. vez hace mucho tiempo» (constante MUCHO_TIEMPO).
+ * «Ult. vez hace mucho tiempo» (constante MUCHO_TIEMPO). Esa frase vaga
+ * queda SOLO para la presencia oculta; con una marca visible siempre se
+ * enseña la hora real, por vieja que sea.
  *
  * Va dentro de un IIFE a propósito: es un <script> CLÁSICO y sus `const`
  * compartirían el ámbito léxico global con los de `system-messages.js`
@@ -56,9 +58,19 @@
            tiene sentido decir que alguien se conectó «mañana». */
         if (daysAgo <= 0) return `Ult. vez hoy a las ${time}`;
         if (daysAgo === 1) return `Ult. vez ayer a las ${time}`;
-        if (daysAgo < 7) return 'Ult. vez recientemente';
-        if (daysAgo < 35) return 'Ult. vez hace unas semanas';
-        return MUCHO_TIEMPO;
+        if (daysAgo === 2) return `Ult. vez antier a las ${time}`;
+        if (daysAgo < 7) {
+            /* Misma regla que los separadores del chat: el día de la semana
+               mientras no se repita con otra semana. */
+            const weekday = fecha.toLocaleDateString([], { weekday: 'long' });
+            return weekday ? `Ult. vez el ${weekday} a las ${time}` : `Ult. vez hace ${daysAgo} días a las ${time}`;
+        }
+        /* Más de una semana: fecha y hora exactas. El año solo cuando no es
+           el actual, para no alargar la frase sin necesidad. */
+        const date = fecha.toLocaleDateString([], fecha.getFullYear() === ahora.getFullYear()
+            ? { day: '2-digit', month: '2-digit' }
+            : { day: '2-digit', month: '2-digit', year: 'numeric' });
+        return `Ult. vez el ${date} a las ${time}`;
     }
 
     const api = { lastSeenLabel, MUCHO_TIEMPO };

@@ -24,7 +24,6 @@
         groupName: document.getElementById('groupName'),
         heroMeta: document.getElementById('heroMeta'),
         visibilityPill: document.getElementById('visibilityPill'),
-        heroPresence: document.getElementById('heroPresence'),
         addQuick: document.getElementById('addQuick'),
         shareQuick: document.getElementById('shareQuick'),
         muteQuick: document.getElementById('muteQuick'),
@@ -466,18 +465,9 @@
         refs.visibilityPill.innerHTML =
             `<svg class="icon" aria-hidden="true"><use href="#i-${publicGroup ? 'globe' : 'lock'}"></use></svg>${publicGroup ? 'Grupo público' : 'Grupo privado'}`;
 
-        const knownMembers = (group.members || []).filter(username => !isSelf(username));
         const created = createdText(group.createdAt);
         refs.heroMeta.hidden = !created;
         refs.heroMeta.textContent = created ? `Creado el ${created}` : '';
-        const allKnown = knownMembers.length > 0 && knownMembers.every(username => Boolean(contactByUsername(username)));
-        const online = knownMembers.filter(username => {
-            const contact = contactByUsername(username);
-            return contact && contact.online;
-        }).length;
-        refs.heroPresence.hidden = !allKnown || !online;
-        refs.heroPresence.textContent = online === 1 ? '1 contacto en línea' : `${online} contactos en línea`;
-        refs.heroPresence.title = refs.heroPresence.textContent;
 
         refs.addQuick.hidden = !canAdd();
         refs.editQuick.hidden = !canEdit();

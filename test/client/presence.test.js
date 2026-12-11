@@ -24,27 +24,34 @@ test('hoy y ayer conservan la HORA exacta', () => {
     assert.equal(lastSeenLabel(aLas(16, 22, 40), AHORA), `Ult. vez ayer a las ${hora(new Date(2026, 5, 16, 22, 40))}`);
 });
 
-test('de 2 a 6 días se dice «recientemente»', () => {
-    for (const dia of [15, 14, 11]) {
-        assert.equal(lastSeenLabel(aLas(dia, 9), AHORA), 'Ult. vez recientemente', `el día ${dia}`);
+test('antier conserva la HORA exacta y de 3 a 6 días se usa el día de la semana', () => {
+    const antier = aLas(15, 9);
+    assert.equal(lastSeenLabel(antier, AHORA), `Ult. vez antier a las ${hora(new Date(antier))}`);
+    for (const dia of [14, 11]) {
+        const marca = aLas(dia, 9);
+        const fecha = new Date(marca);
+        const weekday = fecha.toLocaleDateString([], { weekday: 'long' });
+        assert.equal(lastSeenLabel(marca, AHORA), `Ult. vez el ${weekday} a las ${hora(fecha)}`,
+            `el día ${dia}`);
     }
 });
 
-test('de 7 a 34 días se dice «hace unas semanas»', () => {
-    for (const dia of [10, 1, 20]) {
-        const marca = dia === 20
-            ? new Date(2026, 4, 28, 9).getTime()   // 28 de mayo: 20 días
-            : aLas(dia, 9);
-        assert.equal(lastSeenLabel(marca, AHORA), 'Ult. vez hace unas semanas',
-            `la marca ${new Date(marca).toDateString()}`);
+test('de 7 días en adelante se enseña fecha y hora, no «hace unas semanas»', () => {
+    for (const marca of [aLas(10, 9), aLas(1, 9), new Date(2026, 4, 28, 9).getTime()]) {
+        const fecha = new Date(marca);
+        const etiqueta = lastSeenLabel(marca, AHORA);
+        assert.doesNotMatch(etiqueta, /semanas|mucho tiempo/, `la marca ${fecha.toDateString()}`);
+        assert.match(etiqueta, /^Ult\. vez el \d{2}\/\d{2} a las /, `la marca ${fecha.toDateString()}`);
+        assert.ok(etiqueta.endsWith(hora(fecha)), 'conserva la hora exacta');
     }
 });
 
-test('a partir de 35 días se dice «hace mucho tiempo»', () => {
-    const viejo = new Date(2026, 3, 20, 9).getTime(); // 20 de abril: 58 días
-    assert.equal(lastSeenLabel(viejo, AHORA), 'Ult. vez hace mucho tiempo');
-    assert.equal(lastSeenLabel(viejo, AHORA), MUCHO_TIEMPO, 'la constante es la que usa el chat con la presencia oculta');
-    assert.equal(lastSeenLabel(new Date(2024, 0, 1).getTime(), AHORA), MUCHO_TIEMPO, 'un año también es mucho tiempo');
+test('un año distinto añade el año; MUCHO_TIEMPO queda solo para la presencia oculta', () => {
+    const viejo = new Date(2024, 0, 1, 9).getTime();
+    assert.match(lastSeenLabel(viejo, AHORA), /^Ult\. vez el \d{2}\/\d{2}\/2024 a las /);
+    assert.notEqual(lastSeenLabel(viejo, AHORA), MUCHO_TIEMPO);
+    assert.equal(MUCHO_TIEMPO, 'Ult. vez hace mucho tiempo');
+    assert.match(MUCHO_TIEMPO, /^Ult\. vez /);
 });
 
 test('una marca inválida no inventa una frase', () => {

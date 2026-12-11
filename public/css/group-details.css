@@ -5,9 +5,9 @@
     --panel: var(--surface);
     --panel-2: var(--surface-raised);
     --panel-3: var(--surface-hover);
-    --line-soft: #222830;
-    --line-strong: #374045;
-    --muted-2: #6f7a86;
+    --line-soft: var(--line);
+    --line-strong: var(--surface-contrast);
+    --muted-2: var(--muted);
     --online: #00a884;
 }
 
@@ -32,7 +32,7 @@ body {
     margin: 0 auto;
     overflow: hidden;
     background-color: var(--page);
-    background-image: radial-gradient(circle at 1px 1px, #ffffff08 1px, transparent 1px);
+    background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px);
     background-size: 26px 26px;
     color: var(--text);
     font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -240,7 +240,7 @@ html.surface-mode body {
     margin-bottom: 4px;
     border-radius: 50%;
     background: var(--panel-2);
-    color: #ff9d9d
+    color: var(--danger)
 }
 
 .state-icon .icon {
@@ -394,35 +394,6 @@ html.surface-mode body {
 
 .collage[data-count="3"] .collage-tile:first-child {
     grid-row: span 2
-}
-
-.hero-presence {
-    position: absolute;
-    left: 50%;
-    bottom: -11px;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 9px;
-    transform: translateX(-50%);
-    border: 1px solid var(--line);
-    border-radius: 99px;
-    background: var(--panel);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
-    color: var(--text);
-    font-size: 11px;
-    font-weight: 600;
-    white-space: nowrap
-}
-
-.hero-presence::before {
-    content: '';
-    width: 7px;
-    height: 7px;
-    flex: none;
-    border-radius: 50%;
-    background: var(--online);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--online) 22%, transparent)
 }
 
 .visibility-pill {
@@ -776,7 +747,7 @@ html.surface-mode body {
 }
 
 .info-label b {
-    color: #d7e0e4;
+    color: var(--text);
     font-size: 13px;
     font-weight: 550;
     line-height: 1.3
@@ -848,7 +819,7 @@ html.surface-mode body {
 }
 
 .search:focus-within {
-    border-color: #69737e
+    border-color: var(--muted);
 }
 
 .search .icon {
@@ -868,7 +839,7 @@ html.surface-mode body {
 }
 
 .search input::placeholder {
-    color: #737e8b
+    color: var(--muted-dim)
 }
 
 .search input::-webkit-search-cancel-button {
@@ -1129,7 +1100,7 @@ button.contact:hover {
 
 .icon-action.reject {
     background: color-mix(in srgb, #ff6b6b 12%, transparent);
-    color: #ff9d9d
+    color: var(--danger)
 }
 
 .icon-action.reject:hover {
@@ -1152,7 +1123,7 @@ button.contact:hover {
     min-height: 56px;
     padding: 10px 8px;
     border-radius: 12px;
-    color: #e6dcdc;
+    color: var(--text);
     text-align: left;
     transition: background-color .14s ease
 }
@@ -1188,7 +1159,7 @@ button.contact:hover {
     flex: none;
     border-radius: 11px;
     background: var(--panel-2);
-    color: #aab7bd
+    color: var(--muted)
 }
 
 .danger-icon .icon {
@@ -1199,7 +1170,7 @@ button.contact:hover {
 
 .danger-row.danger,
 .danger-row.danger .danger-icon {
-    color: #ff9d9d
+    color: var(--danger)
 }
 
 .danger-row.danger .danger-icon {
@@ -1207,7 +1178,7 @@ button.contact:hover {
 }
 
 .danger-row.danger .danger-copy span {
-    color: #c08d8d
+    color: var(--danger)
 }
 
 /* ---------- Complementos de los modales nativos ----------
@@ -1314,9 +1285,9 @@ button.contact:hover {
 }
 
 #toast.alert {
-    background: #2b1d20;
-    border-color: #493035;
-    color: #f09b9b
+    background: var(--danger-fill);
+    border-color: color-mix(in srgb, var(--danger-strong) 30%, var(--line));
+    color: var(--danger)
 }
 
 /* ---------- Móvil ---------- */
@@ -1547,7 +1518,7 @@ body {
     height: 128px;
     padding: 0;
     border: 1px solid var(--line);
-    background: #262d36;
+    background: var(--surface-raised);
     box-shadow: none
 }
 
@@ -1701,9 +1672,9 @@ body {
     width: 48px;
     height: 28px;
     flex: none;
-    border: 1px solid #454d57;
+    border: 1px solid var(--surface-contrast);
     border-radius: 14px;
-    background: #343b44;
+    background: var(--surface-active);
     transition: background .18s
 }
 
@@ -1777,13 +1748,6 @@ body {
     box-shadow: none
 }
 
-.hero-presence {
-    position: static;
-    transform: none;
-    padding: 2px 8px;
-    font-size: 10px
-}
-
 .hero-identity {
     flex: 1;
     min-width: 0;
@@ -1817,8 +1781,8 @@ body {
 .visibility-pill {
     margin: 0;
     padding: 2px 8px;
-    border-color: #ffffff18;
-    background: #ffffff10;
+    border-color: color-mix(in srgb, var(--text) 10%, transparent);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--muted);
     font-size: 10.5px;
     font-weight: 600;
@@ -1984,7 +1948,7 @@ body {
     padding: 0;
     border: 0;
     border-radius: 14px;
-    background: #38464e;
+    background: var(--surface-active);
     transition: background .18s
 }
 
@@ -1996,7 +1960,7 @@ body {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: #dbe3e8;
+    background: var(--ink-soft);
     transition: transform .18s, background .18s
 }
 
@@ -2052,7 +2016,7 @@ body {
 }
 
 .mRow:hover {
-    background: #31424c
+    background: var(--surface-active)
 }
 
 .mRow .meta {
@@ -2076,9 +2040,9 @@ body {
     width: 48px;
     height: 28px;
     flex: none;
-    border: 1px solid #454d57;
+    border: 1px solid var(--surface-contrast);
     border-radius: 14px;
-    background: #343b44;
+    background: var(--surface-active);
     transition: background .18s
 }
 

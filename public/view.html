@@ -17,7 +17,7 @@
 
     body {
       background-color: var(--page);
-      background-image: radial-gradient(circle at 1px 1px, #ffffff08 1px, transparent 1px);
+      background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px);
       background-size: 26px 26px;
       color: var(--text);
       min-height: 100vh;
@@ -84,9 +84,9 @@
       top: -22px;
       left: 50%;
       transform: translateX(-50%);
-      background: #2a3942;
-      border: 1px solid #374045;
-      color: #d1d7db;
+      background: var(--surface-hover);
+      border: 1px solid var(--surface-contrast);
+      color: var(--ink-soft);
       font-size: 13px;
       font-style: italic;
       padding: 7px 14px;
@@ -106,20 +106,20 @@
       transform: translateX(-50%) rotate(45deg);
       width: 10px;
       height: 10px;
-      background: #2a3942;
-      border-right: 1px solid #374045;
-      border-bottom: 1px solid #374045
+      background: var(--surface-hover);
+      border-right: 1px solid var(--surface-contrast);
+      border-bottom: 1px solid var(--surface-contrast)
     }
 
     .sub {
-      color: #8696a0;
+      color: var(--muted-dim);
       font-size: 13px
     }
 
     button {
-      background: #374045;
+      background: var(--surface-contrast);
       border: none;
-      color: #e9edef;
+      color: var(--text);
       padding: 13px;
       border-radius: 8px;
       font-size: 15px;
@@ -129,7 +129,7 @@
     }
 
     button.danger {
-      color: #ef5350
+      color: var(--danger)
     }
 
     .mOverlay {
@@ -161,7 +161,7 @@
 
     .mText {
       font-size: 14.5px;
-      color: #d1d7db;
+      color: var(--ink-soft);
       line-height: 1.45;
       white-space: pre-line
     }
@@ -173,8 +173,8 @@
 
     .mBtn {
       flex: 1;
-      background: #2a3942;
-      color: #e9edef;
+      background: var(--surface-hover);
+      color: var(--text);
       border: none;
       border-radius: 10px;
       padding: 12px;
@@ -183,8 +183,8 @@
     }
 
     .mBtn.peligro {
-      background: #3a2323;
-      color: #ef5350
+      background: var(--danger-fill);
+      color: var(--danger)
     }
 
     @media (max-width:768px) {
@@ -389,6 +389,8 @@
     window.addEventListener('pageshow', e => { if (e.persisted && typeof init === 'function') init(); });
   </script>
   <script src="/js/appearance.js" defer></script>
+    <script src="/js/theme.js"></script>
+
     <script src="/js/button-theme.js"></script>
 </body>
 
